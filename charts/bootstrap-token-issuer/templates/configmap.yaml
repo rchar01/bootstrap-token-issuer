@@ -1,0 +1,17 @@
+{{- if .Values.configMap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "bootstrap-token-issuer.fullname" . }}
+data:
+  ISSUER_BIND_ADDR: {{ printf ":%v" .Values.service.port | quote }}
+  ISSUER_NAMESPACE: {{ .Values.issuer.namespace | quote }}
+  ISSUER_MIN_TTL_SECONDS: {{ .Values.issuer.minTTLSeconds | quote }}
+  ISSUER_DEFAULT_TTL_SECONDS: {{ .Values.issuer.defaultTTLSeconds | quote }}
+  ISSUER_MAX_TTL_SECONDS: {{ .Values.issuer.maxTTLSeconds | quote }}
+  ISSUER_METRICS_ENABLED: "true"
+  ISSUER_AUDIT_LOG: "true"
+  ISSUER_BOOTSTRAP_API_SERVER: {{ .Values.bootstrap.apiServer | quote }}
+  ISSUER_BOOTSTRAP_CLUSTER_NAME: {{ .Values.bootstrap.clusterName | quote }}
+  ISSUER_BOOTSTRAP_CA_FILE: {{ .Values.bootstrap.caFile | quote }}
+{{- end }}

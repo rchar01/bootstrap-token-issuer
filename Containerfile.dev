@@ -1,0 +1,57 @@
+# syntax=docker/dockerfile:1.7
+
+FROM golang:1.25-bookworm
+
+ARG HELM_VERSION=v3.17.4
+ARG HELM_DOCS_VERSION=v1.14.2
+ARG KUBECTL_VERSION=v1.29.15
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    bash \
+    ca-certificates \
+    curl \
+    fuse-overlayfs \
+    git \
+    gzip \
+    jq \
+    make \
+    podman \
+    slirp4netns \
+    tar \
+    uidmap \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN set -eu; \
+  case "$(uname -m)" in \
+    x86_64) helm_arch=amd64; helm_docs_arch=x86_64; kubectl_arch=amd64 ;; \
+    aarch64) helm_arch=arm64; helm_docs_arch=arm64; kubectl_arch=arm64 ;; \
+    *) printf 'unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;; \
+  esac; \
+  helm_archive="helm-${HELM_VERSION}-linux-${helm_arch}.tar.gz"; \
+  curl -fsSL "https://get.helm.sh/${helm_archive}" -o "/tmp/${helm_archive}"; \
+  curl -fsSL "https://get.helm.sh/${helm_archive}.sha256sum" -o "/tmp/${helm_archive}.sha256sum"; \
+  (cd /tmp && sha256sum -c "${helm_archive}.sha256sum"); \
+  tar -C /tmp -xzf "/tmp/${helm_archive}"; \
+  install -m 0755 "/tmp/linux-${helm_arch}/helm" /usr/local/bin/helm; \
+  docs_version="${HELM_DOCS_VERSION#v}"; \
+  helm_docs_archive="helm-docs_${docs_version}_Linux_${helm_docs_arch}.tar.gz"; \
+  curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/${HELM_DOCS_VERSION}/${helm_docs_archive}" -o "/tmp/${helm_docs_archive}"; \
+  curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/${HELM_DOCS_VERSION}/checksums.txt" -o /tmp/helm-docs-checksums.txt; \
+  grep "  ${helm_docs_archive}$" /tmp/helm-docs-checksums.txt > /tmp/helm-docs.sha256sum; \
+  (cd /tmp && sha256sum -c helm-docs.sha256sum); \
+  mv "/tmp/${helm_docs_archive}" /tmp/helm-docs.tar.gz; \
+  tar -C /tmp -xzf /tmp/helm-docs.tar.gz; \
+  install -m 0755 /tmp/helm-docs /usr/local/bin/helm-docs; \
+  curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${kubectl_arch}/kubectl" -o /tmp/kubectl; \
+  curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${kubectl_arch}/kubectl.sha256" -o /tmp/kubectl.sha256; \
+  printf '%s  /tmp/kubectl\n' "$(cat /tmp/kubectl.sha256)" | sha256sum -c -; \
+  install -m 0755 /tmp/kubectl /usr/local/bin/kubectl; \
+  rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl /tmp/kubectl.sha256
+
+RUN mkdir -p /workspace /tmp/home \
+  && chmod 0777 /workspace /tmp/home
+
+WORKDIR /workspace
+ENV HOME=/tmp/home
+CMD ["bash"]

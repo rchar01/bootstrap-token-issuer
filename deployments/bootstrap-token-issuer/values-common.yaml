@@ -1,0 +1,8 @@
+bootstrap:
+  apiServer: https://10.0.0.1:6443
+
+networkPolicy:
+  apiServerProxyCIDRs:
+    - 10.0.0.2/32
+  apiServerCIDRs:
+    - 10.0.0.1/32

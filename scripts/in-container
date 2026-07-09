@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$#" -eq 0 ]]; then
+	printf 'usage: scripts/in-container <command> [args...]\n' >&2
+	exit 1
+fi
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+image="${DEV_CONTAINER_IMAGE:-bootstrap-token-issuer-dev:go1.25}"
+
+if [[ "${DEV_CONTAINER_SKIP_BUILD:-0}" != "1" ]]; then
+	podman build -t "$image" -f "$repo_root/Containerfile.dev" "$repo_root"
+fi
+
+mkdir -p "$repo_root/.tmp/go-build" "$repo_root/.tmp/go-mod"
+
+run_args=(
+	--rm
+	--user "$(id -u):$(id -g)"
+	--workdir /workspace
+	--volume "$repo_root:/workspace:Z"
+	--env HOME=/tmp/home
+	--env GOCACHE=/workspace/.tmp/go-build
+	--env GOTMPDIR=/workspace/.tmp/go-build
+	--env GOMODCACHE=/workspace/.tmp/go-mod
+)
+
+if [[ -t 0 && -t 1 ]]; then
+	run_args+=(--interactive --tty)
+else
+	run_args+=(--interactive)
+fi
+
+if [[ "${DEV_CONTAINER_HOST_NETWORK:-0}" == "1" ]]; then
+	run_args+=(--network host)
+fi
+
+if [[ -n "${KUBECONFIG:-}" ]]; then
+	if [[ -f "$KUBECONFIG" ]]; then
+		kubeconfig_dir="$(cd "$(dirname "$KUBECONFIG")" && pwd -P)"
+		kubeconfig_path="$kubeconfig_dir/$(basename "$KUBECONFIG")"
+		kubeconfig_dir="$(dirname "$kubeconfig_path")"
+		run_args+=(--volume "$kubeconfig_dir:$kubeconfig_dir:ro,Z" --env "KUBECONFIG=$kubeconfig_path")
+	else
+		run_args+=(--env "KUBECONFIG=$KUBECONFIG")
+	fi
+fi
+
+podman_socket="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
+if [[ -S "$podman_socket" ]]; then
+	run_args+=(--volume "$podman_socket:$podman_socket" --env "CONTAINER_HOST=unix://$podman_socket")
+fi
+
+for name in \
+	KUBE_CONTEXT \
+	KIND_FACTORY_BIN \
+	KIND_FACTORY_PROFILES_DIR \
+	STAGING_NAMESPACE \
+	STAGING_SERVICE_NAME \
+	STAGING_SERVICE_PORT_NAME \
+	STAGING_CONFIGMAP_NAME \
+	STAGING_ISSUE_USER \
+	STAGING_ISSUE_REASON \
+	STAGING_TTL_SECONDS \
+	STAGING_BOOTSTRAP_API_SERVER \
+	STAGING_BOOTSTRAP_GROUP \
+	STAGING_REQUEST_TIMEOUT_SECONDS \
+	STAGING_REVOKE_PROPAGATION_SECONDS; do
+	if [[ -n "${!name:-}" ]]; then
+		run_args+=(--env "$name=${!name}")
+	fi
+done
+
+exec podman run "${run_args[@]}" "$image" "$@"

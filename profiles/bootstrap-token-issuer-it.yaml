@@ -1,0 +1,5 @@
+name: bootstrap-token-issuer-it
+kubernetesVersion: v1.31.0
+kindConfig: kind/bootstrap-token-issuer-it-kind.yaml
+defaultMode: reuse
+waitTimeoutSeconds: 180

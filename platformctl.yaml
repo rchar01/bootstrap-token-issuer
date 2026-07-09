@@ -1,0 +1,36 @@
+apiVersion: platformctl/v1beta1
+kind: Config
+
+repositories:
+  charts:
+    root: .
+  values:
+    root: .
+
+layout:
+  mirroredGroups:
+    - name: platform
+      chartRoot: charts
+      valuesRoot: deployments
+      structure: service
+  outputRoot: dist
+  requireMirroredPaths: true
+
+validation:
+  requiredCommonValues: values-common.yaml
+  overlayPattern: values-*.yaml
+  testOverlayName: values-test.yaml
+  testOverlayWarnings:
+    - preprod
+    - '(^|[^[:alpha:]])pre($|[^[:alpha:]])'
+    - pre-ns
+    - -pre-
+
+naming:
+  wrapperPrefix: dist-
+
+contexts:
+  default: public
+  items:
+    public: {}
+    private: {}

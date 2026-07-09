@@ -1,0 +1,84 @@
+# Runbook
+
+## Revoke a Token
+
+Use the revoke API:
+
+```text
+POST /v1/bootstrap-token/revoke
+```
+
+Request body:
+
+```json
+{
+  "tokenId": "abcdef"
+}
+```
+
+Expected result:
+
+- `revoked=true` if the Secret existed and was deleted
+- `revoked=false` if it was already absent
+
+## Change Bootstrap API Server Endpoint
+
+- update `ISSUER_BOOTSTRAP_API_SERVER`
+- roll the deployment
+- issue a fresh bootstrap credential
+- confirm the returned kubeconfig contains the new exact API server URL
+
+## Change TTL Bounds
+
+- update min/default/max TTL settings
+- verify startup succeeds
+- verify issue requests outside the bounds are rejected with `400`
+
+## Check Readiness Failures
+
+If `/readyz` fails:
+
+1. confirm the ServiceAccount, Role, and RoleBinding are installed
+2. confirm the Kubernetes API is reachable from the Pod
+3. confirm the ServiceAccount can `create` and `delete` Secrets in `kube-system`
+4. check NetworkPolicy rules for blocked egress
+5. confirm the Secret namespace is still `kube-system`
+
+Readiness uses `SelfSubjectAccessReview`; it does not create or delete a bootstrap token Secret.
+
+## Helm Render Failures
+
+The chart intentionally fails rendering when production-critical placeholder values are left unchanged.
+
+- set `bootstrap.apiServer` to the real bastion-reachable Kubernetes API server URL
+- set `networkPolicy.apiServerCIDRs` to the real Kubernetes API server destination CIDR ranges
+- set `networkPolicy.apiServerProxyCIDRs` to the real API-server or control-plane source CIDR ranges for service proxy ingress
+- keep `service.type=ClusterIP`
+
+## Validate Staging Before Production
+
+Run:
+
+```bash
+KUBECONFIG=/path/to/staging.kubeconfig \
+KUBE_CONTEXT=staging \
+STAGING_BOOTSTRAP_API_SERVER=https://staging-api.example.com:6443 \
+make staging-validate
+```
+
+If validation fails after revoke because the bootstrap kubeconfig still authenticates, increase `STAGING_REVOKE_PROPAGATION_SECONDS` once to account for API server cache propagation. Treat repeated failures as a release blocker.
+
+## Check Metrics Availability
+
+If `/metrics` is missing:
+
+1. confirm `ISSUER_METRICS_ENABLED=true`
+2. confirm the Service routes to the expected port
+3. confirm any ServiceMonitor points at `/metrics`
+
+## Incident Notes
+
+- do not paste bootstrap kubeconfigs into tickets or chat
+- do not log full bootstrap tokens
+- do not log raw token IDs
+- use request IDs and `token_id_redacted=true` audit markers to correlate access and audit events

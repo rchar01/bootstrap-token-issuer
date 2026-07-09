@@ -1,0 +1,26 @@
+{{- if and .Values.deployment.enabled .Values.service.enabled (or (not .Values.networkPolicy.enabled) (has .Release.Namespace .Values.networkPolicy.allowedIngressNamespaces)) }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "bootstrap-token-issuer.fullname" . }}-test-connection"
+  annotations:
+    "helm.sh/hook": test
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: wget
+      image: busybox:1.36
+      command: ['sh', '-c', 'wget -qO- http://{{ include "bootstrap-token-issuer.fullname" . }}:{{ .Values.service.port }}/healthz || exit 1']
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+  restartPolicy: Never
+{{- end }}

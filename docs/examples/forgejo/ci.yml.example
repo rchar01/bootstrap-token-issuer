@@ -1,0 +1,51 @@
+# Example only. This repository does not currently have configured Forgejo CI.
+# Copy this file to .forgejo/workflows/ci.yml only after Forgejo Actions and a
+# compatible runner are configured.
+
+name: ci
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify-and-build:
+    runs-on: podman
+    container:
+      image: golang:1.25-bookworm
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Install CI deps
+        env:
+          HELM_VERSION: v3.17.4
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git make tar gzip
+          rm -rf /var/lib/apt/lists/*
+          HELM_ARCHIVE="helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -fsSL "https://get.helm.sh/${HELM_ARCHIVE}" -o "/tmp/${HELM_ARCHIVE}"
+          curl -fsSL "https://get.helm.sh/${HELM_ARCHIVE}.sha256sum" -o "/tmp/${HELM_ARCHIVE}.sha256sum"
+          (cd /tmp && sha256sum -c "${HELM_ARCHIVE}.sha256sum")
+          tar -C /tmp -xzf "/tmp/${HELM_ARCHIVE}"
+          install /tmp/linux-amd64/helm /usr/local/bin/helm
+
+      - name: Install platformctl
+        run: make platformctl-install
+
+      - name: Verify
+        run: ./hack/verify.sh
+
+      - name: Build via make
+        run: make build
+
+      - name: Build direct binary
+        run: |
+          mkdir -p bin
+          go build -trimpath -o bin/issuer-direct ./cmd/issuer

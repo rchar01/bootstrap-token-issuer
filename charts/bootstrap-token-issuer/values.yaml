@@ -1,0 +1,169 @@
+image:
+  # -- Container image repository.
+  repository: codeberg.org/rch/bootstrap-token-issuer
+  # -- Container image tag. Defaults to chart `appVersion` when empty.
+  tag: ""
+  # -- Image pull policy.
+  pullPolicy: IfNotPresent
+
+deployment:
+  # -- Render the Deployment resource.
+  enabled: true
+
+# -- Number of Deployment replicas.
+replicaCount: 1
+
+configMap:
+  # -- Render the ConfigMap resource.
+  enabled: true
+  # -- Existing ConfigMap name to use when disabling ConfigMap creation.
+  name: ""
+
+serviceAccount:
+  # -- Render the ServiceAccount resource.
+  create: true
+  # -- Existing ServiceAccount name to use when disabling ServiceAccount creation.
+  name: ""
+  # -- Mount the Kubernetes ServiceAccount token into the pod.
+  automountServiceAccountToken: true
+
+rbac:
+  # -- Render Role and RoleBinding resources.
+  create: true
+  # -- Role name used when RBAC rendering is enabled.
+  roleName: capability-k8s-bootstrap-token-issuer
+  labels:
+    # -- Capability object type label.
+    rbac.platform/type: capability
+    # -- Capability domain label.
+    rbac.platform/domain: k8s
+    # -- Capability operation label.
+    rbac.platform/operation: bootstrap-token-issuer
+    # -- Capability risk label.
+    rbac.platform/risk: high
+  # -- RoleBinding name used when RBAC rendering is enabled.
+  bindingName: rb-bootstrap-token-issuer-kube-system
+  bindingLabels:
+    # -- Binding object type label.
+    rbac.platform/type: binding
+    # -- Binding capability label.
+    rbac.platform/capability: k8s-bootstrap-token-issuer
+    # -- Binding manager label.
+    rbac.platform/managed-by: helm
+
+service:
+  # -- Render the Service resource.
+  enabled: true
+  # -- Kubernetes Service type.
+  type: ClusterIP
+  # -- HTTP service port.
+  port: 8080
+  # -- Bastion proxy service port name.
+  portName: http
+  # -- Additional Service annotations.
+  annotations: {}
+
+bootstrap:
+  # Placeholder value fails rendering; override with the real externally reachable API server URL.
+  # -- Kubernetes API server URL written to the bootstrap kubeconfig.
+  apiServer: https://api.example.invalid:6443
+  # Override if your target cluster name differs.
+  # -- Logical cluster name written to the bootstrap kubeconfig.
+  clusterName: cluster
+  # ServiceAccount CA path inside issuer container.
+  # -- CA file path used for bootstrap kubeconfig trust material.
+  caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+
+issuer:
+  # -- Minimum issued token TTL in seconds.
+  minTTLSeconds: 60
+  # -- Default issued token TTL in seconds.
+  defaultTTLSeconds: 600
+  # -- Maximum issued token TTL in seconds.
+  maxTTLSeconds: 3600
+  # -- Namespace where bootstrap token Secrets are created.
+  namespace: kube-system
+
+probes:
+  startup:
+    # -- Startup probe timeout in seconds.
+    timeoutSeconds: 5
+    # -- Startup probe failure threshold.
+    failureThreshold: 30
+    # -- Startup probe period in seconds.
+    periodSeconds: 5
+  readiness:
+    # -- Readiness probe timeout in seconds.
+    timeoutSeconds: 5
+    # -- Readiness probe initial delay in seconds.
+    initialDelaySeconds: 5
+    # -- Readiness probe period in seconds.
+    periodSeconds: 10
+  liveness:
+    # -- Liveness probe timeout in seconds.
+    timeoutSeconds: 5
+    # -- Liveness probe initial delay in seconds.
+    initialDelaySeconds: 10
+    # -- Liveness probe period in seconds.
+    periodSeconds: 10
+
+resources:
+  requests:
+    # -- Requested CPU.
+    cpu: 50m
+    # -- Requested memory.
+    memory: 64Mi
+  limits:
+    # -- CPU limit.
+    cpu: 250m
+    # -- Memory limit.
+    memory: 256Mi
+
+podSecurityContext:
+  # -- Run the pod as non-root.
+  runAsNonRoot: true
+  seccompProfile:
+    # -- Seccomp profile type.
+    type: RuntimeDefault
+
+containerSecurityContext:
+  # -- Disable privilege escalation in the issuer container.
+  allowPrivilegeEscalation: false
+  # -- Use read-only root filesystem in the issuer container.
+  readOnlyRootFilesystem: true
+  capabilities:
+    # -- Linux capabilities dropped from the issuer container.
+    drop: ["ALL"]
+
+networkPolicy:
+  # -- Render the NetworkPolicy resource.
+  enabled: true
+  # -- Optional namespaces allowed to reach the issuer Service directly. The bastion contract uses the API server proxy, so production installs should normally leave this empty.
+  allowedIngressNamespaces: []
+  # Placeholder value fails rendering; override with real API server or control-plane source CIDRs for proxied ingress.
+  # -- Kubernetes API server or control-plane CIDRs allowed to reach the issuer Service through the API server proxy.
+  apiServerProxyCIDRs:
+    - 192.0.2.20/32
+  # Placeholder value fails rendering; override with real Kubernetes API server CIDRs.
+  # -- Kubernetes API server CIDRs allowed for egress.
+  apiServerCIDRs:
+    - 192.0.2.10/32
+  # Allow DNS lookups when cluster DNS is required.
+  # -- Allow DNS egress from the issuer pod.
+  allowDNS: true
+
+serviceMonitor:
+  # -- Render the ServiceMonitor resource.
+  enabled: false
+  # -- ServiceMonitor scrape interval.
+  interval: 30s
+  # -- ServiceMonitor scrape timeout.
+  scrapeTimeout: 10s
+  # -- ServiceMonitor scheme.
+  scheme: http
+
+podDisruptionBudget:
+  # -- Render the PodDisruptionBudget resource.
+  enabled: true
+  # -- PodDisruptionBudget `minAvailable` value.
+  minAvailable: 1

@@ -1,0 +1,28 @@
+{{- if eq .Values.bootstrap.apiServer "https://api.example.invalid:6443" }}
+{{ fail "bootstrap.apiServer must be set to the real Kubernetes API server URL" }}
+{{- end }}
+{{- if and .Values.networkPolicy.enabled (eq (len .Values.networkPolicy.apiServerCIDRs) 0) }}
+{{ fail "networkPolicy.apiServerCIDRs must contain at least one API server CIDR when networkPolicy.enabled=true" }}
+{{- end }}
+{{- if and .Values.networkPolicy.enabled (has "192.0.2.10/32" .Values.networkPolicy.apiServerCIDRs) }}
+{{ fail "networkPolicy.apiServerCIDRs must not contain the placeholder CIDR 192.0.2.10/32" }}
+{{- end }}
+{{- if and .Values.networkPolicy.enabled (eq (len .Values.networkPolicy.apiServerProxyCIDRs) 0) }}
+{{ fail "networkPolicy.apiServerProxyCIDRs must contain at least one API server proxy source CIDR when networkPolicy.enabled=true" }}
+{{- end }}
+{{- if and .Values.networkPolicy.enabled (has "192.0.2.20/32" .Values.networkPolicy.apiServerProxyCIDRs) }}
+{{ fail "networkPolicy.apiServerProxyCIDRs must not contain the placeholder CIDR 192.0.2.20/32" }}
+{{- end }}
+{{- if not (regexMatch "^https://([A-Za-z0-9.-]+|\\[[0-9A-Fa-f:.]+\\])(:[0-9]+)?$" .Values.bootstrap.apiServer) }}
+{{ fail "bootstrap.apiServer must be an https URL with a host and no path, query, or fragment" }}
+{{- end }}
+{{- $apiServerPort := regexFind ":[0-9]+$" .Values.bootstrap.apiServer }}
+{{- if $apiServerPort }}
+{{- $port := atoi (trimPrefix ":" $apiServerPort) }}
+{{- if or (lt $port 1) (gt $port 65535) }}
+{{ fail "bootstrap.apiServer port must be between 1 and 65535" }}
+{{- end }}
+{{- end }}
+{{- if ne .Values.service.type "ClusterIP" }}
+{{ fail "service.type must be ClusterIP for the bastion API server proxy contract" }}
+{{- end }}

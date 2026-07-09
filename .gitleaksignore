@@ -1,0 +1,10 @@
+# Historical deterministic test fixtures, not real credentials.
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:test/integration/secret_store_test.go:generic-api-key:17
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:internal/kube/secrets_test.go:generic-api-key:17
+07bb843de42a77250a5c48ee73afbea600850cb5:internal/issuer/kubeconfig_test.go:generic-api-key:45
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:internal/issuer/issuer_test.go:generic-api-key:47
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:internal/issuer/issuer_test.go:generic-api-key:125
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:internal/issuer/issuer_test.go:generic-api-key:127
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:internal/issuer/issuer_test.go:generic-api-key:196
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:internal/issuer/issuer_test.go:generic-api-key:232
+8a46a585a0f96eb46a092e75822e14de7da1a2e7:internal/issuer/issuer_test.go:generic-api-key:307

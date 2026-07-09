@@ -1,0 +1,16 @@
+{{- if .Values.rbac.create }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "bootstrap-token-issuer.rbacRoleName" . }}
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: {{ include "bootstrap-token-issuer.name" . }}
+{{- with .Values.rbac.labels }}
+{{ toYaml . | indent 4 }}
+{{- end }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "delete"]
+{{- end }}

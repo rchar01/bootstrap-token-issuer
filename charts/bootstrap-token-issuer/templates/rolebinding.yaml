@@ -1,0 +1,21 @@
+{{- if .Values.rbac.create }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "bootstrap-token-issuer.rbacBindingName" . }}
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: {{ include "bootstrap-token-issuer.name" . }}
+    rbac.platform/subject: {{ include "bootstrap-token-issuer.rbacBindingSubject" . | quote }}
+{{- with .Values.rbac.bindingLabels }}
+{{ toYaml . | indent 4 }}
+{{- end }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "bootstrap-token-issuer.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "bootstrap-token-issuer.rbacRoleName" . }}
+{{- end }}

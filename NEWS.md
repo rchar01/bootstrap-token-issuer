@@ -1,0 +1,23 @@
+# News
+
+This file gives a short, release-oriented view of what changed between versions.
+
+## Unreleased
+
+- issued bootstrap tokens now authenticate with `system:bootstrappers:platform-users`
+- bootstrap token Secrets no longer depend on kubeadm discovery signing usage
+- audit output now redacts raw token IDs
+- platformctl workflow now uses the `v2.1.0` release and `platformctl/v1beta1` config
+- development tooling now has a separate `Containerfile.dev` toolbox image; the production `Containerfile` remains minimal
+- Forgejo workflows are now documented examples only; this repo does not currently have active CI or release automation configured
+
+## v0.1.0 - 2026-04-13
+
+First tagged release.
+
+- bastion-only contract finalized around Kubernetes API server service proxy access
+- runtime-backed smoke test moved to `kind-factory` and now validates issue/revoke through real proxied bastion paths
+- release gate expanded to cover repository verification, builds, container builds, and runtime smoke
+- Forgejo Actions examples added for future lightweight verification and release publishing
+- chart defaults now target published image repository `codeberg.org/rch/bootstrap-token-issuer`
+- docs aligned to bastion access and recovery scope, published image flow, and current release process

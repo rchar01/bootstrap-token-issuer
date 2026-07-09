@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string"
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      },
+      "required": ["repository", "tag", "pullPolicy"],
+      "additionalProperties": false
+    },
+    "deployment": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": ["enabled"],
+      "additionalProperties": false
+    },
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "configMap": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["enabled", "name"],
+      "additionalProperties": false
+    },
+    "serviceAccount": {
+      "type": "object",
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "automountServiceAccountToken": {
+          "type": "boolean"
+        }
+      },
+      "required": ["create", "name", "automountServiceAccountToken"],
+      "additionalProperties": false
+    },
+    "rbac": {
+      "type": "object",
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "roleName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "labels": {
+          "type": "object"
+        },
+        "bindingName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bindingLabels": {
+          "type": "object"
+        }
+      },
+      "required": ["create", "roleName", "labels", "bindingName", "bindingLabels"],
+      "additionalProperties": false
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string",
+          "const": "ClusterIP"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "portName": {
+          "type": "string",
+          "const": "http"
+        },
+        "annotations": {
+          "type": "object"
+        }
+      },
+      "required": ["enabled", "type", "port", "portName", "annotations"],
+      "additionalProperties": false
+    },
+    "bootstrap": {
+      "type": "object",
+      "properties": {
+        "apiServer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clusterName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caFile": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["apiServer", "clusterName", "caFile"],
+      "additionalProperties": false
+    },
+    "issuer": {
+      "type": "object",
+      "properties": {
+        "minTTLSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "defaultTTLSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxTTLSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "namespace": {
+          "type": "string",
+          "const": "kube-system"
+        }
+      },
+      "required": ["minTTLSeconds", "defaultTTLSeconds", "maxTTLSeconds", "namespace"],
+      "additionalProperties": false
+    },
+    "probes": {
+      "type": "object",
+      "properties": {
+        "startup": {
+          "$ref": "#/definitions/probeWithFailureThreshold"
+        },
+        "readiness": {
+          "$ref": "#/definitions/probeWithInitialDelay"
+        },
+        "liveness": {
+          "$ref": "#/definitions/probeWithInitialDelay"
+        }
+      },
+      "required": ["startup", "readiness", "liveness"],
+      "additionalProperties": false
+    },
+    "resources": {
+      "type": "object"
+    },
+    "podSecurityContext": {
+      "type": "object"
+    },
+    "containerSecurityContext": {
+      "type": "object"
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "allowedIngressNamespaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "apiServerProxyCIDRs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F:.]+/[0-9]{1,3}$"
+          },
+          "minItems": 1
+        },
+        "apiServerCIDRs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F:.]+/[0-9]{1,3}$"
+          },
+          "minItems": 1
+        },
+        "allowDNS": {
+          "type": "boolean"
+        }
+      },
+      "required": ["enabled", "allowedIngressNamespaces", "apiServerProxyCIDRs", "apiServerCIDRs", "allowDNS"],
+      "additionalProperties": false
+    },
+    "serviceMonitor": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "interval": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scrapeTimeout": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scheme": {
+          "type": "string",
+          "const": "http"
+        }
+      },
+      "required": ["enabled", "interval", "scrapeTimeout", "scheme"],
+      "additionalProperties": false
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minAvailable": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      },
+      "required": ["enabled", "minAvailable"],
+      "additionalProperties": false
+    },
+    "global": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "image",
+    "deployment",
+    "replicaCount",
+    "configMap",
+    "serviceAccount",
+    "rbac",
+    "service",
+    "bootstrap",
+    "issuer",
+    "probes",
+    "resources",
+    "podSecurityContext",
+    "containerSecurityContext",
+    "networkPolicy",
+    "serviceMonitor",
+    "podDisruptionBudget"
+  ],
+  "additionalProperties": true,
+  "definitions": {
+    "probeWithFailureThreshold": {
+      "type": "object",
+      "properties": {
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "failureThreshold": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "periodSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["timeoutSeconds", "failureThreshold", "periodSeconds"],
+      "additionalProperties": false
+    },
+    "probeWithInitialDelay": {
+      "type": "object",
+      "properties": {
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "initialDelaySeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "periodSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["timeoutSeconds", "initialDelaySeconds", "periodSeconds"],
+      "additionalProperties": false
+    }
+  }
+}

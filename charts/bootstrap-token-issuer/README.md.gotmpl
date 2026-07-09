@@ -1,0 +1,104 @@
+# {{ .ChartMeta.Name }}
+
+{{ .ChartMeta.Description }}
+
+## Purpose
+
+This chart deploys the bastion-facing `bootstrap-token-issuer` service into Kubernetes so bastion can reach it through the Kubernetes API server service proxy.
+
+It packages the issuer as an in-cluster service only. It does not define alternate public exposure patterns or issuer-specific auth contracts.
+
+## Bastion Contract
+
+- Namespace: `bastion-system`
+- Service: `bastion-token-issuer`
+- Service port name: `http`
+- ServiceAccount: `bastion-token-issuer`
+- Secret RBAC in `kube-system`
+- default standalone Role: `capability-k8s-bootstrap-token-issuer`
+- default standalone RoleBinding: `rb-bootstrap-token-issuer-kube-system`
+- Secret verbs limited to `create` and `delete`
+- Issued bootstrap group: `system:bootstrappers:platform-users`
+- Bootstrap-token usage: bearer authentication only, no kubeadm discovery signing
+
+Expected proxy paths:
+
+- `/api/v1/namespaces/bastion-system/services/bastion-token-issuer:http/proxy/v1/bootstrap-token/issue`
+- `/api/v1/namespaces/bastion-system/services/bastion-token-issuer:http/proxy/v1/bootstrap-token/revoke`
+
+## Required Values
+
+`bootstrap.apiServer` is required, must not be left as the placeholder value, and is passed to the issuer as `ISSUER_BOOTSTRAP_API_SERVER`.
+
+When `networkPolicy.enabled=true`, `networkPolicy.apiServerCIDRs` must contain the real Kubernetes API server CIDR ranges allowed for egress, and `networkPolicy.apiServerProxyCIDRs` must contain the real API-server or control-plane source CIDRs used for service proxy ingress. Neither value may be left as its placeholder.
+
+`service.type` must remain `ClusterIP`; direct external exposure is outside the bastion API server proxy contract.
+
+The chart also passes:
+
+- `bootstrap.clusterName` -> `ISSUER_BOOTSTRAP_CLUSTER_NAME`
+- `bootstrap.caFile` -> `ISSUER_BOOTSTRAP_CA_FILE`
+- `issuer.*TTLSeconds` -> issuer TTL environment values
+
+Image defaults:
+
+- repository: `codeberg.org/rch/bootstrap-token-issuer`
+- tag: chart `appVersion` when `image.tag` is empty
+
+## Platform Overrides
+
+The chart can create its own `ServiceAccount`, `Role`, and `RoleBinding` by default.
+
+It can also be consumed from a distribution wrapper chart. In wrapped mode, platform-owned resources can be disabled while the wrapper supplies platform defaults and dependency pinning.
+
+Platform-managed deployments can disable those resources explicitly:
+
+```yaml
+serviceAccount:
+  create: false
+  name: bastion-token-issuer
+
+rbac:
+  create: false
+```
+
+When RBAC is enabled, the chart uses capability-style defaults:
+
+* Role: `capability-k8s-bootstrap-token-issuer`
+* RoleBinding: `rb-bootstrap-token-issuer-kube-system`
+
+Optional resource groups can also be toggled explicitly:
+
+```yaml
+deployment:
+  enabled: true
+
+configMap:
+  enabled: true
+
+service:
+  enabled: true
+
+networkPolicy:
+  enabled: false
+
+serviceMonitor:
+  enabled: false
+```
+
+For chart naming and capability conventions, see `docs/charts.md`.
+
+## Verification Matrix
+
+Repository verification covers:
+
+- default chart lint and render with explicit `bootstrap.apiServer`
+- required `networkPolicy.apiServerCIDRs` and `networkPolicy.apiServerProxyCIDRs` when NetworkPolicy is enabled
+- failure when placeholder `bootstrap.apiServer`, `networkPolicy.apiServerCIDRs`, or `networkPolicy.apiServerProxyCIDRs` values are used
+- failure when `service.type` is not `ClusterIP`
+- platform-owned ServiceAccount and RBAC mode
+- failure when `bootstrap.apiServer` is omitted
+
+{{ template "chart.valuesSection" . }}
+
+{{ template "helm-docs.versionFooter" . }}

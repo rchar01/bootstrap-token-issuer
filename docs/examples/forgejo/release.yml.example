@@ -1,0 +1,65 @@
+# Example only. This repository does not currently have configured Forgejo
+# release automation. Copy this file to .forgejo/workflows/release.yml only
+# after Forgejo Actions, registry credentials, and tag policy are configured.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release image tag to publish, for example v0.1.0
+        required: true
+        type: string
+
+jobs:
+  publish-image:
+    runs-on: podman
+    env:
+      IMAGE_REPOSITORY: codeberg.org/rch/bootstrap-token-issuer
+    steps:
+      - name: Checkout
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Validate release version
+        shell: bash
+        run: |
+          version='${{ inputs.version }}'
+          if [ "${FORGEJO_EVENT_NAME}" = "push" ]; then
+            version="${FORGEJO_REF_NAME}"
+          fi
+          if [ -z "${version}" ]; then
+            echo "VERSION is empty" >&2
+            exit 1
+          fi
+          case "${version}" in
+            v*) ;;
+            *)
+              echo "VERSION must start with v" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Log in to Codeberg container registry
+        shell: bash
+        env:
+          REGISTRY_USER: ${{ secrets.CODEBERG_REGISTRY_USER }}
+          REGISTRY_TOKEN: ${{ secrets.CODEBERG_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "${REGISTRY_USER}" ] || [ -z "${REGISTRY_TOKEN}" ]; then
+            echo "CODEBERG_REGISTRY_USER and CODEBERG_REGISTRY_TOKEN are required" >&2
+            exit 1
+          fi
+          printf '%s' "${REGISTRY_TOKEN}" | podman login codeberg.org --username "${REGISTRY_USER}" --password-stdin
+
+      - name: Build and push image
+        shell: bash
+        run: |
+          version='${{ inputs.version }}'
+          if [ "${FORGEJO_EVENT_NAME}" = "push" ]; then
+            version="${FORGEJO_REF_NAME}"
+          fi
+          make container-push VERSION="${version}"

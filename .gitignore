@@ -1,0 +1,62 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Build folders
+bin/
+dist/
+build/
+
+# Go workspace file
+go.work.sum
+
+# Dependency directories (usually not needed with Go modules)
+vendor/
+
+# IDE/editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Coverage reports
+coverage.out
+*.coverprofile
+
+# Logs
+*.log
+
+# Environment files
+.env
+.env.*
+
+# Generated files
+*.generated.go
+
+# Test binary
+*.test
+
+# Profiling
+cpu.prof
+mem.prof
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+
+# Cache
+.cache
+
+# Runtime diagnostics artifacts
+artifacts/
