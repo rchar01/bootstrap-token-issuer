@@ -35,7 +35,11 @@ if [[ -n "${RELEASE_TOKEN_FILE:-}" ]]; then
 		exit 1
 		;;
 	esac
-	secret_dir="$(mktemp -d "${TMPDIR:-/tmp}/bootstrap-token-issuer-secrets.XXXXXX")"
+	temp_parent="$(CDPATH='' cd -- "${TMPDIR:-/tmp}" && pwd -P)"
+	case "$temp_parent" in
+	"$repo_root" | "$repo_root"/*) temp_parent=/tmp ;;
+	esac
+	secret_dir="$(mktemp -d "$temp_parent/bootstrap-token-issuer-secrets.XXXXXX")"
 	install -m 0600 "$token_file" "$secret_dir/codeberg-token"
 fi
 
