@@ -1,0 +1,64 @@
+version: 2
+
+project_name: bootstrap-token-issuer
+# release-tools v3.5 treats image references under dist as file artifacts.
+dist: .tmp/goreleaser
+
+builds:
+  - id: issuer
+    main: ./cmd/issuer
+    binary: issuer
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - >-
+        -s -w
+        -X codeberg.org/rch/bootstrap-token-issuer/internal/version.Version={{ .Version }}
+        -X codeberg.org/rch/bootstrap-token-issuer/internal/version.GitCommit={{ .FullCommit }}
+        -X codeberg.org/rch/bootstrap-token-issuer/internal/version.BuildDate={{ .Date }}
+    goos:
+      - linux
+    goarch:
+      - amd64
+
+archives:
+  - id: issuer
+    ids:
+      - issuer
+    formats:
+      - binary
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ .Env.VERSION }}"
+
+dockers:
+  - id: issuer
+    ids:
+      - issuer
+    goos: linux
+    goarch: amd64
+    dockerfile: Containerfile.release
+    image_templates:
+      - "codeberg.org/rch/bootstrap-token-issuer:{{ .Version }}"
+    build_flag_templates:
+      - --pull
+      - --platform=linux/amd64
+      - --label=org.opencontainers.image.created={{ .Date }}
+      - --label=org.opencontainers.image.revision={{ .FullCommit }}
+      - --label=org.opencontainers.image.source=https://codeberg.org/rch/bootstrap-token-issuer
+      - --label=org.opencontainers.image.version={{ .Version }}
+
+gitea_urls:
+  api: https://codeberg.org/api/v1
+  download: https://codeberg.org
+
+release:
+  gitea:
+    owner: rch
+    name: bootstrap-token-issuer
+  skip_upload: true
+  mode: replace

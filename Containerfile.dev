@@ -58,8 +58,10 @@ RUN set -eu; \
   rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl /tmp/kubectl.sha256 /tmp/goreleaser "/tmp/${goreleaser_archive}"
 
 RUN mkdir -p /workspace /tmp/home \
-  && chmod 0777 /workspace /tmp/home
+  && chmod 0777 /workspace /tmp/home \
+  && printf '%s\n' 'export PATH="/opt/release-tools/.tmp:/workspace/.tmp/bin:/usr/local/go/bin:/go/bin:$PATH"' > /etc/profile.d/workspace-tools.sh
 
 WORKDIR /workspace
 ENV HOME=/tmp/home
+ENV BASH_ENV=/etc/profile.d/workspace-tools.sh
 CMD ["bash"]

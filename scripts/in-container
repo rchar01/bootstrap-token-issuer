@@ -78,7 +78,9 @@ if [[ -n "$secret_dir" ]]; then
 	run_args+=(
 		--volume "$secret_dir:/run/release-secrets:ro,Z"
 		--env RELEASE_TOKEN_FILE=/run/release-secrets/codeberg-token
+		--env RELEASE_HELM_OCI_USERNAME=rch
 		--env RELEASE_HELM_OCI_PASSWORD_FILE=/run/release-secrets/codeberg-token
+		--env REGISTRY_AUTH_FILE=/tmp/home/containers-auth.json
 	)
 fi
 
@@ -128,4 +130,13 @@ for name in \
 	fi
 done
 
-podman run "${run_args[@]}" "$image" "$@"
+container_command=("$@")
+if [[ -n "$secret_dir" ]]; then
+	container_command=(
+		bash -c
+		'podman login --authfile "$REGISTRY_AUTH_FILE" --username rch --password-stdin codeberg.org <"$RELEASE_TOKEN_FILE" >/dev/null && exec "$@"'
+		bash "$@"
+	)
+fi
+
+podman run "${run_args[@]}" "$image" "${container_command[@]}"
