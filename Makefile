@@ -18,13 +18,16 @@ PLATFORMCTL_VERSION ?= v2.1.0
 PLATFORMCTL_RELEASE_BASE_URL ?= https://codeberg.org/rch/platformctl/releases/download
 PLATFORMCTL_BIN ?= $(CURDIR)/.tmp/bin/platformctl
 PLATFORMCTL := $(PLATFORMCTL_BIN) --repo-root $(CURDIR) --config $(CURDIR)/platformctl.yaml
+RELEASE_TOOLS_VERSION ?= v3.5.0
+RELEASE_TOOLS_RELEASE_BASE_URL ?= https://codeberg.org/rch/release-tools/releases/download
+RELEASE_TOOLS_BIN ?= $(CURDIR)/.tmp/bin/release-tools
 GO_TEST_ENV := GOTMPDIR=$(CURDIR)/.tmp/go-build
 LDFLAGS := -s -w \
 	-X codeberg.org/rch/bootstrap-token-issuer/internal/version.Version=$(VERSION) \
 	-X codeberg.org/rch/bootstrap-token-issuer/internal/version.GitCommit=$(GIT_COMMIT) \
 	-X codeberg.org/rch/bootstrap-token-issuer/internal/version.BuildDate=$(BUILD_DATE)
 
-.PHONY: help fmt lint test test-unit test-integration platformctl-install chart-docs check-chart-docs check-chart-schema helm-lint verify-values helm-template render-test e2e-kind staging-validate build container-build container-push container-dev-build shell in-container verify release-check clean
+.PHONY: help fmt lint test test-unit test-integration platformctl-install release-tools-install chart-docs check-chart-docs check-chart-schema helm-lint verify-values helm-template render-test e2e-kind staging-validate build container-build container-push container-dev-build shell in-container verify release-check clean
 
 ## Show available commands
 help:
@@ -97,6 +100,34 @@ platformctl-install: ## Install pinned platformctl release into .tmp/bin
 	install -m 0755 "$${tmp_dir}/platformctl" "$(PLATFORMCTL_BIN)"; \
 	printf '%s\n' '$(PLATFORMCTL_VERSION)' > .tmp/platformctl-version
 
+release-tools-install: ## Install pinned release-tools CLI into .tmp/bin
+	@set -e; \
+	if [ -x "$(RELEASE_TOOLS_BIN)" ] && [ "$$(cat .tmp/release-tools-version 2>/dev/null || true)" = "$(RELEASE_TOOLS_VERSION)" ]; then \
+		exit 0; \
+	fi; \
+	case "$$(uname -s)" in \
+		Linux) os=linux ;; \
+		*) printf 'unsupported release-tools OS: %s\n' "$$(uname -s)" >&2; exit 1 ;; \
+	esac; \
+	case "$$(uname -m)" in \
+		x86_64|amd64) arch=amd64 ;; \
+		*) printf 'unsupported release-tools architecture: %s\n' "$$(uname -m)" >&2; exit 1 ;; \
+	esac; \
+	version="$${RELEASE_TOOLS_VERSION:-$(RELEASE_TOOLS_VERSION)}"; \
+	plain_version="$${version#v}"; \
+	asset="release-tools_$${plain_version}_$${os}_$${arch}"; \
+	checksums=checksums.txt; \
+	tmp_dir="$$(mktemp -d "$${TMPDIR:-/tmp}/release-tools.XXXXXX")"; \
+	trap 'rm -rf "'"'"$$tmp_dir"'"'"' EXIT; \
+	base_url="$(RELEASE_TOOLS_RELEASE_BASE_URL)/$${version}"; \
+	curl -fsSL "$${base_url}/$${asset}" -o "$${tmp_dir}/$${asset}"; \
+	curl -fsSL "$${base_url}/$${checksums}" -o "$${tmp_dir}/$${checksums}"; \
+	grep "  $${asset}$$" "$${tmp_dir}/$${checksums}" > "$${tmp_dir}/$${asset}.sha256sum"; \
+	(cd "$${tmp_dir}" && sha256sum -c "$${asset}.sha256sum"); \
+	mkdir -p "$$(dirname "$(RELEASE_TOOLS_BIN)")"; \
+	install -m 0755 "$${tmp_dir}/$${asset}" "$(RELEASE_TOOLS_BIN)"; \
+	printf '%s\n' "$${version}" > .tmp/release-tools-version
+
 chart-docs: platformctl-install ## Regenerate chart README with platformctl
 	$(PLATFORMCTL) docs
 
@@ -151,4 +182,4 @@ release-check: ## Run full release verification including e2e
 	./hack/release-check.sh
 
 clean: ## Remove build artifacts
-	rm -rf bin .tmp/go-build .tmp/platformctl-src .tmp/platformctl-ref .tmp/platformctl-version .tmp/bin/platformctl
+	rm -rf bin .tmp/go-build .tmp/platformctl-src .tmp/platformctl-ref .tmp/platformctl-version .tmp/release-tools-version .tmp/bin/platformctl .tmp/bin/release-tools

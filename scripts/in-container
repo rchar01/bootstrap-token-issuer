@@ -8,6 +8,36 @@ fi
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 image="${DEV_CONTAINER_IMAGE:-bootstrap-token-issuer-dev:go1.25}"
+container_path="/workspace/.tmp/bin:/usr/local/go/bin:/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+secret_dir=""
+
+cleanup() {
+	if [[ -n "$secret_dir" ]]; then
+		rm -rf "$secret_dir"
+	fi
+}
+trap cleanup EXIT
+
+if [[ -n "${RELEASE_TOKEN_FILE:-}" ]]; then
+	if [[ ! -f "$RELEASE_TOKEN_FILE" ]]; then
+		printf 'RELEASE_TOKEN_FILE is not a file: %s\n' "$RELEASE_TOKEN_FILE" >&2
+		exit 1
+	fi
+	token_dir="$(CDPATH='' cd -- "$(dirname -- "$RELEASE_TOKEN_FILE")" && pwd -P)"
+	token_file="$token_dir/$(basename -- "$RELEASE_TOKEN_FILE")"
+	if [[ -L "$token_file" ]]; then
+		printf 'RELEASE_TOKEN_FILE must not be a symbolic link: %s\n' "$token_file" >&2
+		exit 1
+	fi
+	case "$token_file" in
+	"$repo_root" | "$repo_root"/*)
+		printf 'RELEASE_TOKEN_FILE must be outside the repository: %s\n' "$token_file" >&2
+		exit 1
+		;;
+	esac
+	secret_dir="$(mktemp -d "${TMPDIR:-/tmp}/bootstrap-token-issuer-secrets.XXXXXX")"
+	install -m 0600 "$token_file" "$secret_dir/codeberg-token"
+fi
 
 if [[ "${DEV_CONTAINER_SKIP_BUILD:-0}" != "1" ]]; then
 	podman build -t "$image" -f "$repo_root/Containerfile.dev" "$repo_root"
@@ -25,6 +55,32 @@ run_args=(
 	--env GOTMPDIR=/workspace/.tmp/go-build
 	--env GOMODCACHE=/workspace/.tmp/go-mod
 )
+
+if [[ -n "${RELEASE_TOOLS_DIR:-}" ]]; then
+	if [[ ! -d "$RELEASE_TOOLS_DIR" ]]; then
+		printf 'RELEASE_TOOLS_DIR is not a directory: %s\n' "$RELEASE_TOOLS_DIR" >&2
+		exit 1
+	fi
+	release_tools_dir="$(cd "$RELEASE_TOOLS_DIR" && pwd -P)"
+	if [[ ! -x "$release_tools_dir/.tmp/release-tools" ]]; then
+		printf 'local release-tools binary is missing; run make -C %s build\n' "$release_tools_dir" >&2
+		exit 1
+	fi
+	container_path="/opt/release-tools/.tmp:$container_path"
+	run_args+=(
+		--volume "$release_tools_dir:/opt/release-tools:ro,Z"
+	)
+fi
+
+run_args+=(--env "PATH=$container_path")
+
+if [[ -n "$secret_dir" ]]; then
+	run_args+=(
+		--volume "$secret_dir:/run/release-secrets:ro,Z"
+		--env RELEASE_TOKEN_FILE=/run/release-secrets/codeberg-token
+		--env RELEASE_HELM_OCI_PASSWORD_FILE=/run/release-secrets/codeberg-token
+	)
+fi
 
 if [[ -t 0 && -t 1 ]]; then
 	run_args+=(--interactive --tty)
@@ -72,4 +128,4 @@ for name in \
 	fi
 done
 
-exec podman run "${run_args[@]}" "$image" "$@"
+podman run "${run_args[@]}" "$image" "$@"
