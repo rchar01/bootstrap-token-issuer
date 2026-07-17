@@ -10,6 +10,8 @@ This file gives a short, release-oriented view of what changed between versions.
 - platformctl workflow now uses the `v2.1.0` release and `platformctl/v1beta1` config
 - development tooling now has a separate `Containerfile.dev` toolbox image; the production `Containerfile` remains minimal
 - Forgejo workflows are now documented examples only; this repo does not currently have active CI or release automation configured
+- releases now use pinned `release-tools` and GoReleaser to publish an amd64 image and matching OCI Helm chart to Codeberg
+- release credentials are mounted from an external token file and kept out of build contexts and repository artifacts
 
 ## v0.1.0 - 2026-04-13
 

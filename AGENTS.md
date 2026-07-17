@@ -18,6 +18,9 @@
 - Run all tests: `make test`
 - Run unit tests only: `make test-unit`
 - Run integration tests only: `make test-integration`
+- Install release tooling: `make release-tools-install`
+- Validate release config: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml`
+- Build release snapshot: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot`
 - Lint the chart: `helm lint ./charts/bootstrap-token-issuer --set bootstrap.apiServer=https://10.0.0.1:6443`
 - Render the chart: `helm template bastion-token-issuer ./charts/bootstrap-token-issuer --namespace bastion-system --set bootstrap.apiServer=https://10.0.0.1:6443`
 
@@ -52,6 +55,9 @@
 - Never log full bootstrap tokens or returned bootstrap kubeconfigs.
 - Never print full issue API responses in scripts or tests.
 - Keep RBAC least privilege on `secrets` in `kube-system`.
+- Never commit or print release tokens; pass `RELEASE_TOKEN_FILE` from outside the repository.
+- Release tags use `vX.Y.Z`; published image and chart versions use `X.Y.Z`.
+- Add the exact `NEWS.md` release heading and review `release-tools notes vX.Y.Z` before tagging.
 
 ## Agent Workflow Expectations
 

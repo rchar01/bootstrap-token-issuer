@@ -1,65 +1,68 @@
 # Example only. This repository does not currently have configured Forgejo
 # release automation. Copy this file to .forgejo/workflows/release.yml only
-# after Forgejo Actions, registry credentials, and tag policy are configured.
+# after Forgejo Actions, a Podman-capable runner, the Codeberg token, and tag
+# policy are configured.
 
-name: Release
+name: release
 
 on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Release image tag to publish, for example v0.1.0
-        required: true
-        type: string
-
 jobs:
-  publish-image:
+  publish:
     runs-on: podman
-    env:
-      IMAGE_REPOSITORY: codeberg.org/rch/bootstrap-token-issuer
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Validate release version
+      - name: Install release-tools
+        run: make release-tools-install
+
+      - name: Validate release tag
         shell: bash
         run: |
-          version='${{ inputs.version }}'
-          if [ "${FORGEJO_EVENT_NAME}" = "push" ]; then
-            version="${FORGEJO_REF_NAME}"
-          fi
-          if [ -z "${version}" ]; then
-            echo "VERSION is empty" >&2
+          if [[ ! "${FORGEJO_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf 'release tag must match vX.Y.Z: %s\n' "${FORGEJO_REF_NAME}" >&2
             exit 1
           fi
-          case "${version}" in
-            v*) ;;
-            *)
-              echo "VERSION must start with v" >&2
-              exit 1
-              ;;
-          esac
 
-      - name: Log in to Codeberg container registry
+      - name: Start Podman API
+        run: systemctl --user start podman.socket
+
+      - name: Verify
+        run: make in-container COMMAND="make verify"
+
+      - name: Verify release configuration
+        shell: bash
+        run: |
+          DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
+          DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container \
+            goreleaser check --config .goreleaser.yaml
+          DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container bash -lc '
+            notes_file="$(release-tools notes "$1")"
+            if [[ ! -s "$notes_file" ]]; then
+              printf "release notes are empty: %s\n" "$notes_file" >&2
+              exit 1
+            fi
+            if grep -Fq "No summary entry found" "$notes_file"; then
+              printf "NEWS.md has no release section for %s\n" "$1" >&2
+              exit 1
+            fi
+          ' bash "${FORGEJO_REF_NAME}"
+          DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env \
+            VERSION="${FORGEJO_REF_NAME#v}" release-tools snapshot
+
+      - name: Publish image and chart
         shell: bash
         env:
-          REGISTRY_USER: ${{ secrets.CODEBERG_REGISTRY_USER }}
-          REGISTRY_TOKEN: ${{ secrets.CODEBERG_REGISTRY_TOKEN }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
         run: |
-          if [ -z "${REGISTRY_USER}" ] || [ -z "${REGISTRY_TOKEN}" ]; then
-            echo "CODEBERG_REGISTRY_USER and CODEBERG_REGISTRY_TOKEN are required" >&2
-            exit 1
-          fi
-          printf '%s' "${REGISTRY_TOKEN}" | podman login codeberg.org --username "${REGISTRY_USER}" --password-stdin
-
-      - name: Build and push image
-        shell: bash
-        run: |
-          version='${{ inputs.version }}'
-          if [ "${FORGEJO_EVENT_NAME}" = "push" ]; then
-            version="${FORGEJO_REF_NAME}"
-          fi
-          make container-push VERSION="${version}"
+          token_file="$(mktemp)"
+          trap 'rm -f "$token_file"' EXIT
+          chmod 0600 "$token_file"
+          printf '%s' "$CODEBERG_TOKEN" >"$token_file"
+          RELEASE_TOKEN_FILE="$token_file" \
+            make in-container COMMAND="release-tools publish"

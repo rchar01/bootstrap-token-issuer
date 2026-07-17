@@ -6,6 +6,8 @@
 - Helm
 - helm-docs for chart README generation
 - `platformctl` installed from pinned release through `make platformctl-install`
+- `release-tools` installed from pinned release through `make release-tools-install`
+- GoReleaser installed in `Containerfile.dev`
 - `Containerfile.dev` for the local development toolbox image
 - bash for helper scripts
 - `kind-factory` for runtime-backed cluster lifecycle and access handoff: https://codeberg.org/rch/kind-factory
@@ -20,6 +22,7 @@ make test
 make test-unit
 make test-integration
 make platformctl-install
+make release-tools-install
 make chart-docs
 make check-chart-docs
 make check-chart-schema
@@ -49,7 +52,7 @@ This repository separates runtime and development images:
 
 The runtime image stays minimal: it contains only the compiled `/issuer` binary in a distroless non-root image. It should not include shells, compilers, Helm, kubectl, jq, or development tools.
 
-The development image contains Go, Make, Git, Helm, kubectl, helm-docs, curl, jq, and Podman-related tooling. It mounts the host checkout into `/workspace`; source files are not copied into the image for normal development.
+The development image contains Go, Make, Git, Helm, kubectl, helm-docs, GoReleaser, curl, jq, and Podman-related tooling. It mounts the host checkout into `/workspace`; source files are not copied into the image for normal development.
 
 Open an interactive shell:
 
@@ -76,6 +79,15 @@ DEV_CONTAINER_HOST_NETWORK=1 make in-container COMMAND="make staging-validate"
 ```
 
 If `KUBECONFIG` points to a host file, `scripts/in-container` mounts that file's directory read-only at the same path inside the dev container. When a rootless Podman socket exists under `XDG_RUNTIME_DIR`, the wrapper forwards `CONTAINER_HOST` so container commands can use the host Podman service.
+
+Use an explicitly built sibling checkout to test unreleased `release-tools` changes:
+
+```bash
+make -C ../release-tools build
+RELEASE_TOOLS_DIR=../release-tools make shell
+```
+
+Do not use the mutable sibling override for production publication. The pinned CLI from `make release-tools-install` is the supported release path.
 
 Default image repository for publishable builds:
 
@@ -152,9 +164,62 @@ Useful overrides:
 - `STAGING_TTL_SECONDS`, default `60`
 - `STAGING_REVOKE_PROPAGATION_SECONDS`, default `120`
 
+## Release Tooling
+
+The release contract is owned by `.release-tools.env` and `.goreleaser.yaml`:
+
+- Git release tag: `vX.Y.Z`
+- amd64 image: `codeberg.org/rch/bootstrap-token-issuer:X.Y.Z`
+- OCI chart: `oci://codeberg.org/rch/charts/bootstrap-token-issuer:X.Y.Z`
+- Codeberg release body: notes generated from `NEWS.md`
+- Codeberg release asset: `release-manifest.json`
+- standalone issuer binaries: not uploaded
+
+Start the rootless Podman API socket before snapshot or publish commands:
+
+```bash
+systemctl --user start podman.socket
+```
+
+Run the local release preflight:
+
+```bash
+make release-tools-install
+make verify
+make container-dev-build
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot
+```
+
+Plain `release-tools check` invokes `helm lint` without this chart's required environment-specific values. Use `make verify` for chart validation and `goreleaser check` for release configuration validation; `release-tools snapshot` then verifies combined image and chart packaging.
+
+For production publication, move the `NEWS.md` `Unreleased` entries under an exact `## vX.Y.Z - YYYY-MM-DD` heading, commit that release preparation, and review the generated notes before creating the tag:
+
+```bash
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container bash -lc '
+  notes_file="$(release-tools notes vX.Y.Z)"
+  test -s "$notes_file"
+  cat "$notes_file"
+'
+git tag -a vX.Y.Z -m 'vX.Y.Z'
+git push origin main vX.Y.Z
+RELEASE_TOKEN_FILE="$HOME/.config/codeberg/token" make shell
+```
+
+Inside the shell:
+
+```bash
+release-tools publish-tag vX.Y.Z
+```
+
+The token needs Codeberg `write:repository` and `write:package` permissions. The container wrapper copies it into an external temporary directory, mounts it read-only, authenticates Podman with `--password-stdin`, and supplies the same secret file to release-tools and Helm. The temporary registry auth file exists only in the ephemeral development container.
+
+GoReleaser output uses `.tmp/goreleaser` because release-tools `v3.5.0` treats Docker image references in `dist/artifacts.json` as filesystem paths. `dist/release-manifest.json` therefore records the chart artifact and OCI destination; GoReleaser remains responsible for the image.
+
 ## CI
 
-This repository does not currently have configured Forgejo CI or release automation. Use local verification commands and manual image publishing until active workflows are enabled.
+This repository does not currently have configured Forgejo CI or release automation. Local releases use the pinned `release-tools` workflow above.
 
 Forgejo workflow examples are available under `docs/examples/forgejo/`:
 
@@ -164,10 +229,11 @@ Forgejo workflow examples are available under `docs/examples/forgejo/`:
 Do not copy these examples into `.forgejo/workflows/` until the runner and release setup exists:
 
 - repository Actions enabled in Forgejo or Codeberg settings
-- at least one compatible runner available to this repository
+- a Linux amd64 host runner with user systemd available
 - runner label `podman`
 - runner host has required tools available for the selected workflow
-- release registry credentials configured if image publishing is enabled
+- a Codeberg token with repository and package write access
+- a rootless Podman socket available to the development container
 
 The example CI flow covers the lightweight verification baseline:
 
@@ -176,7 +242,7 @@ The example CI flow covers the lightweight verification baseline:
 - `make build`
 - direct `go build`
 
-The example CI workflow uses the published Go container directly rather than `Containerfile.dev`. The dev container is available for local reproducibility and can be adopted by CI later if the runner supports nested Podman or prebuilt toolbox images.
+The lightweight `ci.yml.example` workflow uses the published Go container directly. The release workflow builds `Containerfile.dev`, uses its pinned release toolchain, and forwards the host's rootless Podman socket for image builds and pushes.
 
 The heavier runtime-backed smoke flow should stay outside the default lightweight CI path unless a runner has the required cluster and container runtime capabilities.
 

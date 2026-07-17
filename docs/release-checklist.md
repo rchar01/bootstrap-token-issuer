@@ -20,12 +20,17 @@
 
 ```bash
 make platformctl-install
+make release-tools-install
 make test
 ./hack/verify.sh
 make build
 go build -trimpath -o bin/issuer-direct ./cmd/issuer
 make container-build
 make container-dev-build
+systemctl --user start podman.socket
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot
 ./hack/kind-e2e.sh
 KUBECONFIG=/path/to/staging.kubeconfig \
   KUBE_CONTEXT=staging \
@@ -33,24 +38,39 @@ KUBECONFIG=/path/to/staging.kubeconfig \
   make staging-validate
 ```
 
-## Release Image Inputs
+## Release Artifacts
 
 - published image repository: `codeberg.org/rch/bootstrap-token-issuer`
-- release tag should match pushed image tag, for example `v0.1.0`
+- Git tags use `vX.Y.Z`; image and chart versions use normalized `X.Y.Z`
+- published chart repository: `oci://codeberg.org/rch/charts/bootstrap-token-issuer`
 - Helm chart defaults to `image.repository=codeberg.org/rch/bootstrap-token-issuer`
 - Helm chart uses `.Chart.AppVersion` when `image.tag` is empty
 - runtime smoke tool: `kind-factory` https://codeberg.org/rch/kind-factory
 - chart workflow tool: `platformctl`, installed from pinned release via `make platformctl-install`
-- current publish path is manual `make container-push`
+- release workflow tool: `release-tools`, pinned by `make release-tools-install`
+- image build and push: GoReleaser using the Podman-compatible `docker` command
+- chart package and push: release-tools using Helm OCI
+- standalone binaries are built for the image but not uploaded as release assets
 - optional Forgejo release example: `docs/examples/forgejo/release.yml.example`
 - no active `.forgejo/workflows/` release automation is configured yet
 
-Manual publish path:
+## Publish Procedure
+
+Move the `NEWS.md` `Unreleased` entries under an exact `## vX.Y.Z - YYYY-MM-DD` heading and commit the release preparation. Confirm the notes contain the intended release summary before tagging:
 
 ```bash
-podman login codeberg.org
-VERSION=v0.1.0 make container-push
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container bash -lc '
+  notes_file="$(release-tools notes vX.Y.Z)"
+  test -s "$notes_file"
+  cat "$notes_file"
+'
+git tag -a vX.Y.Z -m 'vX.Y.Z'
+git push origin main vX.Y.Z
+systemctl --user start podman.socket
+RELEASE_TOKEN_FILE="$HOME/.config/codeberg/token" make shell
 ```
+
+Run `release-tools publish-tag vX.Y.Z` inside the development shell. The Codeberg token must be outside the repository and have `write:repository` and `write:package` permissions.
 
 Expected outcomes:
 
@@ -60,6 +80,10 @@ Expected outcomes:
 - maintained `make` build flows succeed
 - direct local binary build succeeds
 - container image build succeeds through the supported entrypoints
+- image `codeberg.org/rch/bootstrap-token-issuer:X.Y.Z` is published for amd64
+- chart `oci://codeberg.org/rch/charts/bootstrap-token-issuer:X.Y.Z` is published
+- chart `appVersion` and default image tag both equal `X.Y.Z`
+- Codeberg release contains notes and `release-manifest.json`, but no issuer binary attachment
 - kind-factory-backed smoke test passes
 - kind-factory-backed smoke test reaches the issuer through the Kubernetes API server service proxy contract
 - kind-factory-backed smoke test authenticates with the returned bootstrap kubeconfig before revoke
@@ -67,11 +91,12 @@ Expected outcomes:
 - real staging validation passes against an installed non-production deployment before production rollout
 - generated `bootstrapKubeconfig` contains the exact configured bootstrap API server value
 - rendered manifests show the expected bastion service contract
-- published release images are pushed manually to `codeberg.org/rch/bootstrap-token-issuer` until release automation is configured
+- published image and chart can be pulled without release credentials
 
 ## Artifact Checks
 
 - `Containerfile` builds a non-root image
+- `Containerfile.release` packages the GoReleaser binary in the non-root runtime image
 - `Containerfile.dev` builds a development toolbox image only and is not deployed
 - `.dockerignore` excludes unnecessary local artifacts
 - README and docs reference only the bastion contract

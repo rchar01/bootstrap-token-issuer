@@ -21,6 +21,9 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - platformctl workflow now uses `platformctl/v1beta1` config and installs pinned `v2.1.0` release artifacts instead of building from source
 - added a separate `Containerfile.dev` toolbox image with `make shell` and `make in-container` while keeping `Containerfile` as the minimal runtime image
 - Forgejo workflow files are now example-only under `docs/examples/forgejo/`; no active `.forgejo/workflows/` automation is configured
+- added pinned `release-tools` and GoReleaser integration for Codeberg image and OCI Helm chart releases
+- added secure external token mounting and ephemeral Podman registry authentication to the development container workflow
+- added GoReleaser configuration for amd64 release images without standalone binary attachments
 
 ### Fixed
 

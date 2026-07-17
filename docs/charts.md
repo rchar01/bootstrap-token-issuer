@@ -10,6 +10,8 @@ The chart `values.yaml` should keep generic documented defaults only. Concrete r
 
 Distribution wrappers live in downstream repositories such as `platform-deployments/`.
 
+Published upstream charts use the Codeberg OCI repository `oci://codeberg.org/rch/charts/bootstrap-token-issuer`. A Git tag `vX.Y.Z` produces chart version and `appVersion` `X.Y.Z`, which matches the published image tag.
+
 ## Naming
 
 Upstream chart naming:

@@ -21,6 +21,19 @@ The service validates config on startup and exits on invalid combinations.
 
 Use the Helm chart as the only maintained deployment source.
 
+Published releases are available from the Codeberg OCI registry:
+
+```bash
+helm upgrade --install bastion-token-issuer \
+  oci://codeberg.org/rch/charts/bootstrap-token-issuer \
+  --version X.Y.Z \
+  --namespace bastion-system \
+  --create-namespace \
+  --set bootstrap.apiServer=https://api.example.com:6443 \
+  --set networkPolicy.apiServerCIDRs[0]=10.0.0.1/32 \
+  --set networkPolicy.apiServerProxyCIDRs[0]=10.0.0.2/32
+```
+
 Expected deployment shape:
 
 - namespace: `bastion-system`

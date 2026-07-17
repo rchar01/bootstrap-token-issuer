@@ -78,13 +78,18 @@ Local build and image commands derive `VERSION` from git by default:
 - otherwise `git describe --tags --always --dirty`
 - fallback to `dev` only when git metadata is unavailable
 
-That derived `VERSION` is also used as the default image tag unless you override `IMAGE`, `IMAGE_REPOSITORY`, `IMAGE_TAG`, or `VERSION`.
+That derived `VERSION` is also used by local image commands unless you override `IMAGE`, `IMAGE_REPOSITORY`, `IMAGE_TAG`, or `VERSION`.
 
 Default published image repository:
 
 - `codeberg.org/rch/bootstrap-token-issuer`
 
-Release tags are expected to publish matching image tags to that repository.
+Codeberg releases use a `vX.Y.Z` Git tag and publish normalized `X.Y.Z` image and chart versions. For example, `v0.2.0` publishes:
+
+- image `codeberg.org/rch/bootstrap-token-issuer:0.2.0`
+- chart `oci://codeberg.org/rch/charts/bootstrap-token-issuer` version `0.2.0`
+
+Standalone issuer binaries are not attached to Codeberg releases.
 
 ## Helm Contract
 
@@ -119,13 +124,14 @@ helm upgrade --install bastion-token-issuer ./charts/bootstrap-token-issuer \
 
 The chart fails rendering if placeholder `bootstrap.apiServer`, `networkPolicy.apiServerCIDRs`, or `networkPolicy.apiServerProxyCIDRs` values are left in place, or if `service.type` is changed away from `ClusterIP`.
 
-Override image tag for an explicit release if needed:
+Install the published OCI chart:
 
 ```bash
-helm upgrade --install bastion-token-issuer ./charts/bootstrap-token-issuer \
+helm upgrade --install bastion-token-issuer \
+  oci://codeberg.org/rch/charts/bootstrap-token-issuer \
+  --version 0.2.0 \
   --namespace bastion-system \
   --create-namespace \
-  --set image.tag=v0.1.0 \
   --set bootstrap.apiServer=https://10.0.0.1:6443 \
   --set networkPolicy.apiServerCIDRs[0]=10.0.0.1/32 \
   --set networkPolicy.apiServerProxyCIDRs[0]=10.0.0.2/32
@@ -136,6 +142,7 @@ helm upgrade --install bastion-token-issuer ./charts/bootstrap-token-issuer \
 - `make fmt`
 - `make lint`
 - `make platformctl-install`
+- `make release-tools-install`
 - `make build`
 - `make test`
 - `make test-unit`
@@ -153,6 +160,8 @@ helm upgrade --install bastion-token-issuer ./charts/bootstrap-token-issuer \
 - `make container-dev-build`
 - `make shell`
 - `make in-container COMMAND="make verify"`
+
+See `docs/release-checklist.md` for snapshot and Codeberg publication commands.
 
 Validate an installed issuer against a real staging cluster before production rollout:
 
@@ -188,9 +197,9 @@ GOTMPDIR="$PWD/.tmp/go-build" go test ./...
 
 ## Container Images
 
-`Containerfile` builds the production image deployed by the Helm chart. It compiles the issuer and copies only `/issuer` into a distroless non-root runtime image.
+`Containerfile` builds local production images from source. `Containerfile.release` packages the GoReleaser-built issuer into the same distroless non-root runtime shape.
 
-`Containerfile.dev` builds a development toolbox image with Go, Make, Git, Helm, kubectl, helm-docs, curl, jq, and Podman-related tooling. It mounts this repository at `/workspace` and is intended for local development and CI-like command execution, not Kubernetes deployment.
+`Containerfile.dev` builds a development toolbox image with Go, Make, Git, Helm, kubectl, helm-docs, GoReleaser, curl, jq, and Podman-related tooling. It mounts this repository at `/workspace` and is intended for local development and CI-like command execution, not Kubernetes deployment.
 
 ## Related Docs
 
