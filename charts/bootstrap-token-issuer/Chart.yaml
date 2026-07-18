@@ -3,5 +3,5 @@ name: bootstrap-token-issuer
 description: Secure bootstrap token issuer for Kubernetes
 icon: https://codeberg.org/assets/img/avatar_default.svg
 type: application
-version: 0.1.0
-appVersion: "0.1.0"
+version: 0.2.0
+appVersion: "0.2.0"

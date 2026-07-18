@@ -7,30 +7,13 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
+## [0.2.0] - 2026-07-18
 
-- bootstrap token generation now always uses the Kubernetes-required `[a-z0-9]{6}\.[a-z0-9]{16}` format
-- readiness now verifies only required Secret `create` and `delete` permissions through `SelfSubjectAccessReview`
-- kind-factory smoke now authenticates with the returned bootstrap kubeconfig before revoke and expects authentication failure after revoke
-- added `make staging-validate` for real-cluster pre-production contract validation
-- NetworkPolicy configuration now separates API server egress CIDRs from API-server proxy ingress source CIDRs
-- generated bootstrap kubeconfigs are rendered through typed client-go kubeconfig serialization
-- issued tokens now include the bastion bootstrap group `system:bootstrappers:platform-users`
-- bootstrap token Secrets now omit kubeadm discovery signing usage and keep only bearer authentication usage
-- audit events now redact raw token IDs and emit `token_id_redacted=true` instead
-- platformctl workflow now uses `platformctl/v1beta1` config and installs pinned `v2.1.0` release artifacts instead of building from source
-- added a separate `Containerfile.dev` toolbox image with `make shell` and `make in-container` while keeping `Containerfile` as the minimal runtime image
-- Forgejo workflow files are now example-only under `docs/examples/forgejo/`; no active `.forgejo/workflows/` automation is configured
+### Added
+
 - added pinned `release-tools` and GoReleaser integration for Codeberg image and OCI Helm chart releases
 - added secure external token mounting and ephemeral Podman registry authentication to the development container workflow
 - added GoReleaser configuration for amd64 release images without standalone binary attachments
-
-### Fixed
-
-- chart rendering now fails for placeholder production values and non-`ClusterIP` service types
-- chart rendering now rejects unsafe non-HTTPS bootstrap API server URLs
-- client-facing internal service errors are sanitized while detailed reasons remain in audit logs
-- staging validation now verifies the required bootstrap group and avoids printing raw token IDs
 
 ## [0.1.0] - 2026-04-13
 
@@ -44,6 +27,18 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- bootstrap token generation now always uses the Kubernetes-required `[a-z0-9]{6}\.[a-z0-9]{16}` format
+- readiness now verifies only required Secret `create` and `delete` permissions through `SelfSubjectAccessReview`
+- kind-factory smoke now authenticates with the returned bootstrap kubeconfig before revoke and expects authentication failure after revoke
+- added `make staging-validate` for real-cluster pre-production contract validation
+- NetworkPolicy configuration now separates API server egress CIDRs from API-server proxy ingress source CIDRs
+- generated bootstrap kubeconfigs are rendered through typed client-go kubeconfig serialization
+- issued tokens now include the bastion bootstrap group `system:bootstrappers:platform-users`
+- bootstrap token Secrets now omit kubeadm discovery signing usage and keep only bearer authentication usage
+- audit events now redact raw token IDs and emit `token_id_redacted=true` instead
+- platformctl workflow now uses `platformctl/v1beta1` config and installs pinned `v2.1.0` release artifacts instead of building from source
+- added a separate `Containerfile.dev` toolbox image with `make shell` and `make in-container` while keeping `Containerfile` as the minimal runtime image
+- Forgejo workflow files are example-only under `docs/examples/forgejo/`; no active `.forgejo/workflows/` automation is configured
 - standardized on Kubernetes API server service proxy access path `services/bastion-token-issuer:http/proxy/...`
 - aligned runtime smoke and docs to bastion access and recovery workflows instead of broader enrollment framing
 - chart image defaults now use `codeberg.org/rch/bootstrap-token-issuer`
@@ -53,6 +48,10 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- chart rendering now fails for placeholder production values and non-`ClusterIP` service types
+- chart rendering now rejects unsafe non-HTTPS bootstrap API server URLs
+- client-facing internal service errors are sanitized while detailed reasons remain in audit logs
+- staging validation now verifies the required bootstrap group and avoids printing raw token IDs
 - corrected bastion proxy contract documentation to match live Kubernetes behavior
 - fixed `hack/kind-e2e.sh` POST path execution by avoiding `timeout` on shell function `kctl`
 - added failure-path test coverage for invalid request bodies, missing issuer wiring, TTL validation, collision exhaustion, and revoke of absent secrets
