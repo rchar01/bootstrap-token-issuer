@@ -6,6 +6,8 @@ ARG HELM_VERSION=v3.17.4
 ARG HELM_DOCS_VERSION=v1.14.2
 ARG KUBECTL_VERSION=v1.29.15
 ARG GORELEASER_VERSION=2.16.0
+# Bookworm's Podman 4.3 remote client cannot parse current server push streams.
+ARG PODMAN_REMOTE_VERSION=5.8.3
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -24,10 +26,11 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 RUN set -eu; \
-  case "${GORELEASER_VERSION}:$(uname -m)" in \
-    2.16.0:x86_64) helm_arch=amd64; helm_docs_arch=x86_64; kubectl_arch=amd64; goreleaser_arch=x86_64; goreleaser_sha256=eaae05b5eba07533bd0f06846b68c808399504784df00c62eb219541fc04e5e2 ;; \
-    2.16.0:aarch64) helm_arch=arm64; helm_docs_arch=arm64; kubectl_arch=arm64; goreleaser_arch=arm64; goreleaser_sha256=0102d974373fcdeb77042d1f5897caffa193be36620fdc6c1da43a01ef8e10d3 ;; \
-    2.16.0:*) printf 'unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;; \
+  case "${GORELEASER_VERSION}:${PODMAN_REMOTE_VERSION}:$(uname -m)" in \
+    2.16.0:5.8.3:x86_64) helm_arch=amd64; helm_docs_arch=x86_64; kubectl_arch=amd64; goreleaser_arch=x86_64; goreleaser_sha256=eaae05b5eba07533bd0f06846b68c808399504784df00c62eb219541fc04e5e2; podman_arch=amd64; podman_sha256=8431e989a1383e4dc2582a178538b3a686160e15db9f5f2de2501a61dbf91c62 ;; \
+    2.16.0:5.8.3:aarch64) helm_arch=arm64; helm_docs_arch=arm64; kubectl_arch=arm64; goreleaser_arch=arm64; goreleaser_sha256=0102d974373fcdeb77042d1f5897caffa193be36620fdc6c1da43a01ef8e10d3; podman_arch=arm64; podman_sha256=5514890a3459fb8c39cb6662a9d2df46523297eff4c1af1d2874133987d68135 ;; \
+    2.16.0:5.8.3:*) printf 'unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;; \
+    2.16.0:*:*) printf 'unsupported Podman remote version: %s\n' "${PODMAN_REMOTE_VERSION}" >&2; exit 1 ;; \
     *) printf 'unsupported GoReleaser version: %s\n' "${GORELEASER_VERSION}" >&2; exit 1 ;; \
   esac; \
   helm_archive="helm-${HELM_VERSION}-linux-${helm_arch}.tar.gz"; \
@@ -54,8 +57,13 @@ RUN set -eu; \
   printf '%s  %s\n' "${goreleaser_sha256}" "/tmp/${goreleaser_archive}" | sha256sum -c -; \
   tar -C /tmp -xzf "/tmp/${goreleaser_archive}" goreleaser; \
   install -m 0755 /tmp/goreleaser /usr/local/bin/goreleaser; \
-  ln -s /usr/bin/podman /usr/local/bin/docker; \
-  rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl /tmp/kubectl.sha256 /tmp/goreleaser "/tmp/${goreleaser_archive}"
+  podman_archive="podman-remote-static-linux_${podman_arch}.tar.gz"; \
+  curl -fsSL "https://github.com/podman-container-tools/podman/releases/download/v${PODMAN_REMOTE_VERSION}/${podman_archive}" -o "/tmp/${podman_archive}"; \
+  printf '%s  %s\n' "${podman_sha256}" "/tmp/${podman_archive}" | sha256sum -c -; \
+  tar -C /tmp -xzf "/tmp/${podman_archive}"; \
+  install -m 0755 "/tmp/bin/podman-remote-static-linux_${podman_arch}" /usr/local/bin/podman; \
+  ln -s /usr/local/bin/podman /usr/local/bin/docker; \
+  rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl /tmp/kubectl.sha256 /tmp/goreleaser "/tmp/${goreleaser_archive}" "/tmp/${podman_archive}" /tmp/bin
 
 RUN mkdir -p /workspace /tmp/home \
   && chmod 0777 /workspace /tmp/home \

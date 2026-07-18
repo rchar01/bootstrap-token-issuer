@@ -48,7 +48,7 @@ KUBECONFIG=/path/to/staging.kubeconfig \
 - runtime smoke tool: `kind-factory` https://codeberg.org/rch/kind-factory
 - chart workflow tool: `platformctl`, installed from pinned release via `make platformctl-install`
 - release workflow tool: `release-tools`, pinned by `make release-tools-install`
-- image build and push: GoReleaser using the Podman-compatible `docker` command
+- image build and push: GoReleaser using the pinned Podman remote client exposed as `docker`
 - chart package and push: release-tools using Helm OCI
 - standalone binaries are built for the image but not uploaded as release assets
 - optional Forgejo release example: `docs/examples/forgejo/release.yml.example`

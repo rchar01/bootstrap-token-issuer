@@ -7,6 +7,10 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- pinned the development container's Podman remote client to avoid successful image pushes being reported as failures when the host service uses a newer push stream format
+
 ## [0.2.0] - 2026-07-18
 
 ### Added

@@ -4,6 +4,8 @@ This file gives a short, release-oriented view of what changed between versions.
 
 ## Unreleased
 
+- development releases now use a pinned Podman remote client compatible with the forwarded host service
+
 ## v0.2.0 - 2026-07-18
 
 - releases now use pinned `release-tools` and GoReleaser to publish an amd64 image and matching OCI Helm chart to Codeberg

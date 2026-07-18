@@ -52,7 +52,7 @@ This repository separates runtime and development images:
 
 The runtime image stays minimal: it contains only the compiled `/issuer` binary in a distroless non-root image. It should not include shells, compilers, Helm, kubectl, jq, or development tools.
 
-The development image contains Go, Make, Git, Helm, kubectl, helm-docs, GoReleaser, curl, jq, and Podman-related tooling. It mounts the host checkout into `/workspace`; source files are not copied into the image for normal development.
+The development image contains Go, Make, Git, Helm, kubectl, helm-docs, GoReleaser, curl, jq, and Podman-related tooling. Its checksum-pinned Podman remote client communicates with the forwarded host service and is also exposed as the GoReleaser-compatible `docker` command. It mounts the host checkout into `/workspace`; source files are not copied into the image for normal development.
 
 Open an interactive shell:
 
@@ -78,7 +78,7 @@ Use host networking for local cluster workflows when a kubeconfig points at host
 DEV_CONTAINER_HOST_NETWORK=1 make in-container COMMAND="make staging-validate"
 ```
 
-If `KUBECONFIG` points to a host file, `scripts/in-container` mounts that file's directory read-only at the same path inside the dev container. When a rootless Podman socket exists under `XDG_RUNTIME_DIR`, the wrapper forwards `CONTAINER_HOST` so container commands can use the host Podman service.
+If `KUBECONFIG` points to a host file, `scripts/in-container` mounts that file's directory read-only at the same path inside the dev container. When a rootless Podman socket exists under `XDG_RUNTIME_DIR`, the wrapper forwards `CONTAINER_HOST` so the pinned remote client can use the host Podman service. Start `podman.socket` before running container builds or release commands in the development container.
 
 Use an explicitly built sibling checkout to test unreleased `release-tools` changes:
 
