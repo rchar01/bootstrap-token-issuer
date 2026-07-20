@@ -93,7 +93,7 @@ Operators must set:
 
 ## Supply Chain
 
-CI installs Helm from a pinned version and verifies the downloaded tarball checksum before installation. The local `platformctl` helper is installed from a pinned release and verified with `platformctl_checksums.txt` through `make platformctl-install`.
+The Linux amd64 development toolbox installs pinned Helm, helm-docs, kubectl, GoReleaser, platformctl, and release-tools artifacts with checksum verification. Release credentials remain outside the image and repository. Image operations use the host's rootless Podman socket, which must be exposed only to trusted toolbox code because it grants control over the user's Podman service.
 
 Keep third-party tooling pins reviewed during releases and do not reintroduce unused request-auth dependencies such as issuer-specific JWT handling.
 

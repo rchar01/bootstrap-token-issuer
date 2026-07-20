@@ -18,9 +18,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install release-tools
-        run: make release-tools-install
-
       - name: Validate release tag
         shell: bash
         run: |
@@ -30,7 +27,7 @@ jobs:
           fi
 
       - name: Start Podman API
-        run: systemctl --user start podman.socket
+        run: systemctl --user enable --now podman.socket
 
       - name: Verify
         run: make in-container COMMAND="make verify"

@@ -7,9 +7,13 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- moved the Linux amd64 development toolbox to Go 1.25.12 on Debian Trixie and baked in checksum-verified platformctl and release-tools binaries
+
 ### Fixed
 
-- pinned the development container's Podman remote client to avoid successful image pushes being reported as failures when the host service uses a newer push stream format
+- routed outer and inner development-container image operations through the same rootless Podman socket and replaced the incompatible Bookworm client with Trixie's packaged Podman
 
 ## [0.2.0] - 2026-07-18
 

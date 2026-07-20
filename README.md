@@ -139,10 +139,9 @@ helm upgrade --install bastion-token-issuer \
 
 ## Local Commands
 
+- `systemctl --user enable --now podman.socket`
 - `make fmt`
 - `make lint`
-- `make platformctl-install`
-- `make release-tools-install`
 - `make build`
 - `make test`
 - `make test-unit`
@@ -160,6 +159,8 @@ helm upgrade --install bastion-token-issuer \
 - `make container-dev-build`
 - `make shell`
 - `make in-container COMMAND="make verify"`
+
+The canonical development and release toolchain is baked into the Linux amd64 development container. `make platformctl-install` and `make release-tools-install` remain available only for optional host-side workflows.
 
 See `docs/release-checklist.md` for snapshot and Codeberg publication commands.
 
@@ -199,7 +200,7 @@ GOTMPDIR="$PWD/.tmp/go-build" go test ./...
 
 `Containerfile` builds local production images from source. `Containerfile.release` packages the GoReleaser-built issuer into the same distroless non-root runtime shape.
 
-`Containerfile.dev` builds a development toolbox image with Go, Make, Git, Helm, kubectl, helm-docs, GoReleaser, curl, jq, and Podman-related tooling. It mounts this repository at `/workspace` and is intended for local development and CI-like command execution, not Kubernetes deployment.
+`Containerfile.dev` builds a Linux amd64 development toolbox from Go 1.25.12 on Debian Trixie. It includes Go, Make, Git, Helm, kubectl, helm-docs, platformctl, release-tools, GoReleaser, curl, jq, and Podman 5.4.2. The repository is mounted at `/workspace`; image operations use the host's rootless Podman service through its Unix socket. The toolbox is intended for local development and CI-like command execution, not Kubernetes deployment.
 
 ## Related Docs
 

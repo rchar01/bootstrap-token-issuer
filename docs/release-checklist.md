@@ -19,23 +19,26 @@
 ## Verification Steps
 
 ```bash
-make platformctl-install
-make release-tools-install
-make test
-./hack/verify.sh
-make build
-go build -trimpath -o bin/issuer-direct ./cmd/issuer
-make container-build
+systemctl --user enable --now podman.socket
 make container-dev-build
-systemctl --user start podman.socket
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make test
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container ./hack/verify.sh
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make build
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container go build -trimpath -o bin/issuer-direct ./cmd/issuer
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make container-build
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot
-./hack/kind-e2e.sh
+CONTAINER_HOST=unix:///run/podman/podman.sock \
+  DOCKER_HOST=unix:///run/podman/podman.sock \
+  KIND_FACTORY_PODMAN_SOCKET=/run/podman/podman.sock \
+  ./hack/kind-e2e.sh
 KUBECONFIG=/path/to/staging.kubeconfig \
   KUBE_CONTEXT=staging \
   STAGING_BOOTSTRAP_API_SERVER=https://staging-api.example.com:6443 \
-  make staging-validate
+  DEV_CONTAINER_HOST_NETWORK=1 \
+  DEV_CONTAINER_SKIP_BUILD=1 \
+  ./scripts/in-container make staging-validate
 ```
 
 ## Release Artifacts
@@ -46,9 +49,9 @@ KUBECONFIG=/path/to/staging.kubeconfig \
 - Helm chart defaults to `image.repository=codeberg.org/rch/bootstrap-token-issuer`
 - Helm chart uses `.Chart.AppVersion` when `image.tag` is empty
 - runtime smoke tool: `kind-factory` https://codeberg.org/rch/kind-factory
-- chart workflow tool: `platformctl`, installed from pinned release via `make platformctl-install`
-- release workflow tool: `release-tools`, pinned by `make release-tools-install`
-- image build and push: GoReleaser using the pinned Podman remote client exposed as `docker`
+- chart workflow tool: checksum-verified `platformctl` baked into `Containerfile.dev`
+- release workflow tool: checksum-verified `release-tools` baked into `Containerfile.dev`
+- image build and push: GoReleaser using Debian Trixie's packaged Podman exposed as `docker`
 - chart package and push: release-tools using Helm OCI
 - standalone binaries are built for the image but not uploaded as release assets
 - optional Forgejo release example: `docs/examples/forgejo/release.yml.example`
@@ -66,7 +69,7 @@ DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container bash -lc '
 '
 git tag -a vX.Y.Z -m 'vX.Y.Z'
 git push origin main vX.Y.Z
-systemctl --user start podman.socket
+systemctl --user enable --now podman.socket
 RELEASE_TOKEN_FILE="$HOME/.config/codeberg/token" make shell
 ```
 

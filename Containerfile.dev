@@ -1,38 +1,39 @@
 # syntax=docker/dockerfile:1.7
 
-FROM golang:1.25-bookworm
+FROM golang:1.25.12-trixie@sha256:d41da62c5fa95d88bac8ea732451c00f76aefc5ba4931b694879f4ae15676db8
 
 ARG HELM_VERSION=v3.17.4
 ARG HELM_DOCS_VERSION=v1.14.2
 ARG KUBECTL_VERSION=v1.29.15
 ARG GORELEASER_VERSION=2.16.0
-# Bookworm's Podman 4.3 remote client cannot parse current server push streams.
-ARG PODMAN_REMOTE_VERSION=5.8.3
+ARG PLATFORMCTL_VERSION=v2.1.0
+ARG RELEASE_TOOLS_VERSION=v3.5.0
+ARG PODMAN_VERSION=5.4.2+ds1-2+b2
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     bash \
     ca-certificates \
+    coreutils \
     curl \
-    fuse-overlayfs \
     git \
     gzip \
     jq \
     make \
-    podman \
-    slirp4netns \
+    podman="${PODMAN_VERSION}" \
     tar \
-    uidmap \
   && rm -rf /var/lib/apt/lists/*
 
 RUN set -eu; \
-  case "${GORELEASER_VERSION}:${PODMAN_REMOTE_VERSION}:$(uname -m)" in \
-    2.16.0:5.8.3:x86_64) helm_arch=amd64; helm_docs_arch=x86_64; kubectl_arch=amd64; goreleaser_arch=x86_64; goreleaser_sha256=eaae05b5eba07533bd0f06846b68c808399504784df00c62eb219541fc04e5e2; podman_arch=amd64; podman_sha256=8431e989a1383e4dc2582a178538b3a686160e15db9f5f2de2501a61dbf91c62 ;; \
-    2.16.0:5.8.3:aarch64) helm_arch=arm64; helm_docs_arch=arm64; kubectl_arch=arm64; goreleaser_arch=arm64; goreleaser_sha256=0102d974373fcdeb77042d1f5897caffa193be36620fdc6c1da43a01ef8e10d3; podman_arch=arm64; podman_sha256=5514890a3459fb8c39cb6662a9d2df46523297eff4c1af1d2874133987d68135 ;; \
-    2.16.0:5.8.3:*) printf 'unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;; \
-    2.16.0:*:*) printf 'unsupported Podman remote version: %s\n' "${PODMAN_REMOTE_VERSION}" >&2; exit 1 ;; \
-    *) printf 'unsupported GoReleaser version: %s\n' "${GORELEASER_VERSION}" >&2; exit 1 ;; \
+  case "$(uname -m)" in \
+    x86_64) helm_arch=amd64; helm_docs_arch=x86_64; kubectl_arch=amd64; goreleaser_arch=x86_64 ;; \
+    *) printf 'the development release toolbox supports linux/amd64 only: %s\n' "$(uname -m)" >&2; exit 1 ;; \
   esac; \
+  test "${GORELEASER_VERSION}" = 2.16.0 || { printf 'unsupported GoReleaser version: %s\n' "${GORELEASER_VERSION}" >&2; exit 1; }; \
+  test "${PLATFORMCTL_VERSION}" = v2.1.0 || { printf 'unsupported platformctl version: %s\n' "${PLATFORMCTL_VERSION}" >&2; exit 1; }; \
+  test "${RELEASE_TOOLS_VERSION}" = v3.5.0 || { printf 'unsupported release-tools version: %s\n' "${RELEASE_TOOLS_VERSION}" >&2; exit 1; }; \
+  test "${PODMAN_VERSION}" = 5.4.2+ds1-2+b2 || { printf 'unsupported Podman package version: %s\n' "${PODMAN_VERSION}" >&2; exit 1; }; \
+  test "$(podman --version)" = "podman version 5.4.2"; \
   helm_archive="helm-${HELM_VERSION}-linux-${helm_arch}.tar.gz"; \
   curl -fsSL "https://get.helm.sh/${helm_archive}" -o "/tmp/${helm_archive}"; \
   curl -fsSL "https://get.helm.sh/${helm_archive}.sha256sum" -o "/tmp/${helm_archive}.sha256sum"; \
@@ -54,22 +55,31 @@ RUN set -eu; \
   install -m 0755 /tmp/kubectl /usr/local/bin/kubectl; \
   goreleaser_archive="goreleaser_Linux_${goreleaser_arch}.tar.gz"; \
   curl -fsSL "https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}/${goreleaser_archive}" -o "/tmp/${goreleaser_archive}"; \
-  printf '%s  %s\n' "${goreleaser_sha256}" "/tmp/${goreleaser_archive}" | sha256sum -c -; \
+  printf '%s  %s\n' eaae05b5eba07533bd0f06846b68c808399504784df00c62eb219541fc04e5e2 "/tmp/${goreleaser_archive}" | sha256sum -c -; \
   tar -C /tmp -xzf "/tmp/${goreleaser_archive}" goreleaser; \
   install -m 0755 /tmp/goreleaser /usr/local/bin/goreleaser; \
-  podman_archive="podman-remote-static-linux_${podman_arch}.tar.gz"; \
-  curl -fsSL "https://github.com/podman-container-tools/podman/releases/download/v${PODMAN_REMOTE_VERSION}/${podman_archive}" -o "/tmp/${podman_archive}"; \
-  printf '%s  %s\n' "${podman_sha256}" "/tmp/${podman_archive}" | sha256sum -c -; \
-  tar -C /tmp -xzf "/tmp/${podman_archive}"; \
-  install -m 0755 "/tmp/bin/podman-remote-static-linux_${podman_arch}" /usr/local/bin/podman; \
-  ln -s /usr/local/bin/podman /usr/local/bin/docker; \
-  rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl /tmp/kubectl.sha256 /tmp/goreleaser "/tmp/${goreleaser_archive}" "/tmp/${podman_archive}" /tmp/bin
+  platformctl_archive="platformctl_linux_amd64.tar.gz"; \
+  curl -fsSL "https://codeberg.org/rch/platformctl/releases/download/${PLATFORMCTL_VERSION}/${platformctl_archive}" -o "/tmp/${platformctl_archive}"; \
+  printf '%s  %s\n' 42f37f388f2ed418df20bb1bfaea2519c60e0b700fbeebe34f0162c94f5aefb6 "/tmp/${platformctl_archive}" | sha256sum -c -; \
+  mkdir /tmp/platformctl; \
+  tar -C /tmp/platformctl -xzf "/tmp/${platformctl_archive}"; \
+  install -m 0755 /tmp/platformctl/platformctl /usr/local/bin/platformctl; \
+  release_tools_version="${RELEASE_TOOLS_VERSION#v}"; \
+  release_tools_asset="release-tools_${release_tools_version}_linux_amd64"; \
+  curl -fsSL "https://codeberg.org/rch/release-tools/releases/download/${RELEASE_TOOLS_VERSION}/${release_tools_asset}" -o "/tmp/${release_tools_asset}"; \
+  printf '%s  %s\n' bd2eb0eec47aa2b198d9a3983bb1768572beb5cd8c5824dafcb57bc41cf24d44 "/tmp/${release_tools_asset}" | sha256sum -c -; \
+  install -m 0755 "/tmp/${release_tools_asset}" /usr/local/bin/release-tools; \
+  ln -s /usr/bin/podman /usr/local/bin/docker; \
+  test "$(platformctl version)" = "${PLATFORMCTL_VERSION#v}"; \
+  test "$(release-tools version)" = "release-tools ${release_tools_version}"; \
+  rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl /tmp/kubectl.sha256 /tmp/goreleaser "/tmp/${goreleaser_archive}" "/tmp/${platformctl_archive}" /tmp/platformctl "/tmp/${release_tools_asset}"
 
 RUN mkdir -p /workspace /tmp/home \
   && chmod 0777 /workspace /tmp/home \
-  && printf '%s\n' 'export PATH="/opt/release-tools/.tmp:/workspace/.tmp/bin:/usr/local/go/bin:/go/bin:$PATH"' > /etc/profile.d/workspace-tools.sh
+  && printf '%s\n' 'export PATH="/opt/release-tools/.tmp:/usr/local/bin:/usr/local/go/bin:/go/bin:$PATH"' > /etc/profile.d/workspace-tools.sh
 
 WORKDIR /workspace
 ENV HOME=/tmp/home
+ENV PATH="/usr/local/bin:/usr/local/go/bin:/go/bin:${PATH}"
 ENV BASH_ENV=/etc/profile.d/workspace-tools.sh
 CMD ["bash"]

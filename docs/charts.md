@@ -72,7 +72,12 @@ Kubernetes RBAC cannot safely constrain `create` to a dynamic future secret name
 Use:
 
 ```bash
-make platformctl-install
+make shell
+```
+
+Inside the development toolbox:
+
+```bash
 make chart-docs
 make check-chart-docs
 make helm-lint
@@ -80,4 +85,4 @@ make verify-values
 make check-chart-schema
 ```
 
-These commands use `platformctl` for chart README generation, chart linting, and deployment-values verification.
+These commands run in the development toolbox and use its baked platformctl for chart README generation, chart linting, and deployment-values verification.

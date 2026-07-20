@@ -18,7 +18,8 @@
 - Run all tests: `make test`
 - Run unit tests only: `make test-unit`
 - Run integration tests only: `make test-integration`
-- Install release tooling: `make release-tools-install`
+- Build the self-contained development and release toolbox: `make container-dev-build`
+- Run repository verification in the toolbox: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make verify`
 - Validate release config: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml`
 - Build release snapshot: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot`
 - Lint the chart: `helm lint ./charts/bootstrap-token-issuer --set bootstrap.apiServer=https://10.0.0.1:6443`

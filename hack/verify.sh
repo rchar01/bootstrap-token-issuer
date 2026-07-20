@@ -10,11 +10,15 @@ fi
 GOTMPDIR="$PWD/.tmp/go-build" go test ./...
 
 platformctl_bin="${PLATFORMCTL_BIN:-}"
-if [[ -z "$platformctl_bin" && -x "$PWD/.tmp/bin/platformctl" ]]; then
-	platformctl_bin="$PWD/.tmp/bin/platformctl"
-fi
 if [[ -z "$platformctl_bin" ]]; then
-	platformctl_bin="platformctl"
+	if command -v platformctl >/dev/null 2>&1; then
+		platformctl_bin="platformctl"
+	elif [[ -x "$PWD/.tmp/bin/platformctl" ]]; then
+		platformctl_bin="$PWD/.tmp/bin/platformctl"
+	else
+		printf 'platformctl is required\n' >&2
+		exit 1
+	fi
 fi
 
 values_common="$PWD/deployments/bootstrap-token-issuer/values-common.yaml"

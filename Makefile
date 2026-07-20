@@ -10,24 +10,29 @@ HELM_BOOTSTRAP_API_SERVER ?= https://10.0.0.1:6443
 HELM_API_SERVER_CIDR ?= 10.0.0.1/32
 HELM_API_SERVER_PROXY_CIDR ?= 10.0.0.2/32
 DEV_CONTAINER_IMAGE ?= $(APP_NAME)-dev:go1.25
+DEV_CONTAINER_PLATFORM ?= linux/amd64
+USER_RUNTIME_DIR ?= $(if $(XDG_RUNTIME_DIR),$(XDG_RUNTIME_DIR),/run/user/$(shell id -u))
+PODMAN_SOCKET ?= $(USER_RUNTIME_DIR)/podman/podman.sock
+PODMAN_URL ?= unix://$(PODMAN_SOCKET)
+PODMAN ?= podman --url $(PODMAN_URL)
 CHART_DIR := ./charts/bootstrap-token-issuer
 VALUES_DIR := ./deployments/bootstrap-token-issuer
 COMMON_VALUES := $(VALUES_DIR)/values-common.yaml
 TEST_VALUES := $(VALUES_DIR)/values-test.yaml
 PLATFORMCTL_VERSION ?= v2.1.0
 PLATFORMCTL_RELEASE_BASE_URL ?= https://codeberg.org/rch/platformctl/releases/download
-PLATFORMCTL_BIN ?= $(CURDIR)/.tmp/bin/platformctl
+PLATFORMCTL_BIN ?= $(shell command -v platformctl 2>/dev/null || printf '%s' '$(CURDIR)/.tmp/bin/platformctl')
 PLATFORMCTL := $(PLATFORMCTL_BIN) --repo-root $(CURDIR) --config $(CURDIR)/platformctl.yaml
 RELEASE_TOOLS_VERSION ?= v3.5.0
 RELEASE_TOOLS_RELEASE_BASE_URL ?= https://codeberg.org/rch/release-tools/releases/download
-RELEASE_TOOLS_BIN ?= $(CURDIR)/.tmp/bin/release-tools
+RELEASE_TOOLS_BIN ?= $(shell command -v release-tools 2>/dev/null || printf '%s' '$(CURDIR)/.tmp/bin/release-tools')
 GO_TEST_ENV := GOTMPDIR=$(CURDIR)/.tmp/go-build
 LDFLAGS := -s -w \
 	-X codeberg.org/rch/bootstrap-token-issuer/internal/version.Version=$(VERSION) \
 	-X codeberg.org/rch/bootstrap-token-issuer/internal/version.GitCommit=$(GIT_COMMIT) \
 	-X codeberg.org/rch/bootstrap-token-issuer/internal/version.BuildDate=$(BUILD_DATE)
 
-.PHONY: help fmt lint test test-unit test-integration platformctl-install release-tools-install chart-docs check-chart-docs check-chart-schema helm-lint verify-values helm-template render-test e2e-kind staging-validate build container-build container-push container-dev-build shell in-container verify release-check clean
+.PHONY: help fmt lint test test-unit test-integration check-podman-socket platformctl-install release-tools-install chart-docs check-chart-docs check-chart-schema helm-lint verify-values helm-template render-test e2e-kind staging-validate build container-build container-push container-dev-build shell in-container verify release-check clean
 
 ## Show available commands
 help:
@@ -73,8 +78,15 @@ test-integration: ## Run integration tests only
 
 platformctl-install: ## Install pinned platformctl release into .tmp/bin
 	@set -e; \
-	if [ -x "$(PLATFORMCTL_BIN)" ] && [ "$$(cat .tmp/platformctl-version 2>/dev/null || true)" = "$(PLATFORMCTL_VERSION)" ]; then \
-		exit 0; \
+	expected="$(PLATFORMCTL_VERSION)"; expected="$${expected#v}"; \
+	if [ -x "$(PLATFORMCTL_BIN)" ]; then \
+		actual="$$($(PLATFORMCTL_BIN) version 2>/dev/null || true)"; \
+		actual="$${actual#v}"; \
+		if [ "$$actual" = "$$expected" ]; then exit 0; fi; \
+		case "$(PLATFORMCTL_BIN)" in \
+			"$(CURDIR)/.tmp/bin/platformctl") ;; \
+			*) printf 'platformctl version mismatch at %s: expected %s, got %s\n' "$(PLATFORMCTL_BIN)" "$$expected" "$$actual" >&2; exit 1 ;; \
+		esac; \
 	fi; \
 	case "$$(uname -s)" in \
 		Linux) os=linux ;; \
@@ -102,8 +114,14 @@ platformctl-install: ## Install pinned platformctl release into .tmp/bin
 
 release-tools-install: ## Install pinned release-tools CLI into .tmp/bin
 	@set -e; \
-	if [ -x "$(RELEASE_TOOLS_BIN)" ] && [ "$$(cat .tmp/release-tools-version 2>/dev/null || true)" = "$(RELEASE_TOOLS_VERSION)" ]; then \
-		exit 0; \
+	plain_version="$(RELEASE_TOOLS_VERSION)"; plain_version="$${plain_version#v}"; \
+	if [ -x "$(RELEASE_TOOLS_BIN)" ]; then \
+		actual="$$($(RELEASE_TOOLS_BIN) version 2>/dev/null || true)"; \
+		if [ "$$actual" = "release-tools $$plain_version" ] || [ "$$actual" = "release-tools v$$plain_version" ]; then exit 0; fi; \
+		case "$(RELEASE_TOOLS_BIN)" in \
+			"$(CURDIR)/.tmp/bin/release-tools") ;; \
+			*) printf 'release-tools version mismatch at %s: expected %s, got %s\n' "$(RELEASE_TOOLS_BIN)" "$$plain_version" "$$actual" >&2; exit 1 ;; \
+		esac; \
 	fi; \
 	case "$$(uname -s)" in \
 		Linux) os=linux ;; \
@@ -153,21 +171,24 @@ build: ## Build the issuer binary
 	mkdir -p bin
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/issuer
 
-container-build: ## Build the container image
-	podman build -t $(IMAGE) -f Containerfile --build-arg VERSION=$(VERSION) --build-arg GIT_COMMIT=$(GIT_COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) .
+check-podman-socket:
+	@test -S "$(PODMAN_SOCKET)" || { printf 'rootless Podman socket is unavailable: %s\n' "$(PODMAN_SOCKET)" >&2; printf '%s\n' 'start it with: systemctl --user enable --now podman.socket' >&2; exit 1; }
+
+container-build: check-podman-socket ## Build the container image
+	$(PODMAN) build -t $(IMAGE) -f Containerfile --build-arg VERSION=$(VERSION) --build-arg GIT_COMMIT=$(GIT_COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) .
 
 container-push: container-build ## Build and push the container image
-	podman push $(IMAGE)
+	$(PODMAN) push $(IMAGE)
 
-container-dev-build: ## Build the development toolbox image
-	podman build -t $(DEV_CONTAINER_IMAGE) -f Containerfile.dev .
+container-dev-build: check-podman-socket ## Build the development toolbox image
+	$(PODMAN) build --platform $(DEV_CONTAINER_PLATFORM) -t $(DEV_CONTAINER_IMAGE) -f Containerfile.dev .
 
 shell: container-dev-build ## Open a shell in the development container
-	DEV_CONTAINER_IMAGE=$(DEV_CONTAINER_IMAGE) DEV_CONTAINER_SKIP_BUILD=1 ./scripts/devshell
+	PODMAN_SOCKET="$(PODMAN_SOCKET)" DEV_CONTAINER_IMAGE=$(DEV_CONTAINER_IMAGE) DEV_CONTAINER_SKIP_BUILD=1 ./scripts/devshell
 
 in-container: container-dev-build ## Run COMMAND in the development container
 	@test -n "$(strip $(COMMAND))" || { printf 'COMMAND is required, for example: make in-container COMMAND="make verify"\n' >&2; exit 1; }
-	DEV_CONTAINER_IMAGE=$(DEV_CONTAINER_IMAGE) DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container $(COMMAND)
+	PODMAN_SOCKET="$(PODMAN_SOCKET)" DEV_CONTAINER_IMAGE=$(DEV_CONTAINER_IMAGE) DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container $(COMMAND)
 
 helm-template: ## Render the Helm chart locally
 	helm template bastion-token-issuer $(CHART_DIR) --namespace bastion-system -f $(COMMON_VALUES) -f $(TEST_VALUES)

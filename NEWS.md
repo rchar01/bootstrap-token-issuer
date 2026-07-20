@@ -4,7 +4,7 @@ This file gives a short, release-oriented view of what changed between versions.
 
 ## Unreleased
 
-- development releases now use a pinned Podman remote client compatible with the forwarded host service
+- the Linux amd64 development container now bundles the complete build and release toolchain on Debian Trixie and uses the host's rootless Podman service consistently
 
 ## v0.2.0 - 2026-07-18
 

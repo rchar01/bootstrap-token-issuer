@@ -8,8 +8,17 @@ fi
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 image="${DEV_CONTAINER_IMAGE:-bootstrap-token-issuer-dev:go1.25}"
-container_path="/workspace/.tmp/bin:/usr/local/go/bin:/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+podman_socket="${PODMAN_SOCKET:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}"
+podman_url="unix://$podman_socket"
+podman_command=(podman --url "$podman_url")
+container_path="/usr/local/bin:/usr/local/go/bin:/go/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
 secret_dir=""
+
+if [[ ! -S "$podman_socket" ]]; then
+	printf 'rootless Podman socket is unavailable: %s\n' "$podman_socket" >&2
+	printf 'start it with: systemctl --user enable --now podman.socket\n' >&2
+	exit 1
+fi
 
 cleanup() {
 	if [[ -n "$secret_dir" ]]; then
@@ -44,13 +53,14 @@ if [[ -n "${RELEASE_TOKEN_FILE:-}" ]]; then
 fi
 
 if [[ "${DEV_CONTAINER_SKIP_BUILD:-0}" != "1" ]]; then
-	podman build -t "$image" -f "$repo_root/Containerfile.dev" "$repo_root"
+	"${podman_command[@]}" build --platform linux/amd64 -t "$image" -f "$repo_root/Containerfile.dev" "$repo_root"
 fi
 
 mkdir -p "$repo_root/.tmp/go-build" "$repo_root/.tmp/go-mod"
 
 run_args=(
 	--rm
+	--userns=keep-id
 	--user "$(id -u):$(id -g)"
 	--workdir /workspace
 	--volume "$repo_root:/workspace:Z"
@@ -109,10 +119,7 @@ if [[ -n "${KUBECONFIG:-}" ]]; then
 	fi
 fi
 
-podman_socket="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
-if [[ -S "$podman_socket" ]]; then
-	run_args+=(--volume "$podman_socket:$podman_socket" --env "CONTAINER_HOST=unix://$podman_socket")
-fi
+run_args+=(--volume "$podman_socket:$podman_socket" --env "CONTAINER_HOST=$podman_url")
 
 for name in \
 	KUBE_CONTEXT \
@@ -143,4 +150,4 @@ if [[ -n "$secret_dir" ]]; then
 	)
 fi
 
-podman run "${run_args[@]}" "$image" "${container_command[@]}"
+"${podman_command[@]}" run "${run_args[@]}" "$image" "${container_command[@]}"

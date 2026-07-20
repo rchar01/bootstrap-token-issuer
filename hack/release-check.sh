@@ -1,23 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-printf 'installing pinned platformctl\n'
-make platformctl-install
+printf 'building self-contained development toolbox\n'
+make container-dev-build
 
-printf 'running repository verification\n'
-./hack/verify.sh
+printf 'running repository verification in development toolbox\n'
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make verify
 
-printf 'running make build\n'
-make build
+printf 'running make build in development toolbox\n'
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make build
 
-printf 'running direct go build\n'
+printf 'running direct go build in development toolbox\n'
 mkdir -p bin
-go build -trimpath -o bin/issuer-direct ./cmd/issuer
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container go build -trimpath -o bin/issuer-direct ./cmd/issuer
 
-printf 'running make container-build\n'
-make container-build
+printf 'running make container-build in development toolbox\n'
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make container-build
 
 printf 'running kind-factory-backed end-to-end smoke test\n'
-./hack/kind-e2e.sh
+kind_factory_podman_socket="${KIND_FACTORY_PODMAN_SOCKET:-/run/podman/podman.sock}"
+if [[ ! -S "$kind_factory_podman_socket" ]]; then
+	printf 'rootful Podman socket is unavailable: %s\n' "$kind_factory_podman_socket" >&2
+	exit 1
+fi
+CONTAINER_HOST="unix://$kind_factory_podman_socket" \
+	DOCKER_HOST="unix://$kind_factory_podman_socket" \
+	KIND_FACTORY_PODMAN_SOCKET="$kind_factory_podman_socket" \
+	./hack/kind-e2e.sh
 
 printf 'release-check completed successfully\n'

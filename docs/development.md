@@ -2,16 +2,28 @@
 
 ## Tooling
 
-- Go `1.25`
-- Helm
-- helm-docs for chart README generation
-- `platformctl` installed from pinned release through `make platformctl-install`
-- `release-tools` installed from pinned release through `make release-tools-install`
-- GoReleaser installed in `Containerfile.dev`
-- `Containerfile.dev` for the local development toolbox image
+- Go `1.25.12`
+- Helm `v3.17.4`
+- helm-docs `v1.14.2` for chart README generation
+- kubectl `v1.29.15`
+- `platformctl v2.1.0`
+- `release-tools v3.5.0`
+- GoReleaser `2.16.0`
+- Debian Trixie Podman `5.4.2`
+- `Containerfile.dev` for the self-contained Linux amd64 development toolbox
 - bash for helper scripts
 - `kind-factory` for runtime-backed cluster lifecycle and access handoff: https://codeberg.org/rch/kind-factory
 - optional Forgejo workflow examples under `docs/examples/forgejo/`
+
+## Host Prerequisites
+
+The host needs Bash, Git, Make, Podman 5.x, user systemd, and the repository checkout. Full runtime-backed checks additionally need kind-factory, kind, Helm, kubectl, and the rootful Podman service on the host. Enable the rootless Podman API once:
+
+```bash
+systemctl --user enable --now podman.socket
+```
+
+Do not export `CONTAINER_HOST` or `DOCKER_HOST` globally. The repository wrapper selects the rootless user socket explicitly. Keep the rootful system socket only for host-managed kind-factory checks and scope it to that command as shown in `docs/release-checklist.md`. Keep the Codeberg token outside the repository and pass its path with `RELEASE_TOKEN_FILE`; do not export the token value globally.
 
 ## Common Commands
 
@@ -21,8 +33,6 @@ make lint
 make test
 make test-unit
 make test-integration
-make platformctl-install
-make release-tools-install
 make chart-docs
 make check-chart-docs
 make check-chart-schema
@@ -41,7 +51,7 @@ make in-container COMMAND="make verify"
 
 By default, `make build`, `make container-build`, and `make container-push` derive `VERSION` from `git describe --tags --always --dirty`, falling back to `dev` only when git metadata is unavailable.
 
-`make platformctl-install` downloads the pinned `platformctl` release archive, verifies it with `platformctl_checksums.txt`, and installs `.tmp/bin/platformctl`.
+`make platformctl-install` and `make release-tools-install` remain available as optional host-side conveniences. Container workflows use the checksum-verified binaries baked into `Containerfile.dev`.
 
 ## Development Container
 
@@ -52,7 +62,7 @@ This repository separates runtime and development images:
 
 The runtime image stays minimal: it contains only the compiled `/issuer` binary in a distroless non-root image. It should not include shells, compilers, Helm, kubectl, jq, or development tools.
 
-The development image contains Go, Make, Git, Helm, kubectl, helm-docs, GoReleaser, curl, jq, and Podman-related tooling. Its checksum-pinned Podman remote client communicates with the forwarded host service and is also exposed as the GoReleaser-compatible `docker` command. It mounts the host checkout into `/workspace`; source files are not copied into the image for normal development.
+The Linux amd64 development image contains the complete build and release toolchain, including platformctl and release-tools. Debian Trixie's Podman `5.4.2` package communicates with the host's rootless service and is also exposed as the GoReleaser-compatible `docker` command. The host checkout is mounted into `/workspace`; source files are not copied into the image for normal development.
 
 Open an interactive shell:
 
@@ -78,7 +88,7 @@ Use host networking for local cluster workflows when a kubeconfig points at host
 DEV_CONTAINER_HOST_NETWORK=1 make in-container COMMAND="make staging-validate"
 ```
 
-If `KUBECONFIG` points to a host file, `scripts/in-container` mounts that file's directory read-only at the same path inside the dev container. When a rootless Podman socket exists under `XDG_RUNTIME_DIR`, the wrapper forwards `CONTAINER_HOST` so the pinned remote client can use the host Podman service. Start `podman.socket` before running container builds or release commands in the development container.
+If `KUBECONFIG` points to a host file, `scripts/in-container` mounts that file's directory read-only at the same path inside the dev container. The wrapper requires the rootless socket under `XDG_RUNTIME_DIR`, uses it for the outer development container, mounts it into the container, and sets `CONTAINER_HOST` for inner image operations. Enable it once with `systemctl --user enable --now podman.socket`.
 
 Use an explicitly built sibling checkout to test unreleased `release-tools` changes:
 
@@ -87,7 +97,7 @@ make -C ../release-tools build
 RELEASE_TOOLS_DIR=../release-tools make shell
 ```
 
-Do not use the mutable sibling override for production publication. The pinned CLI from `make release-tools-install` is the supported release path.
+Do not use the mutable sibling override for production publication. The checksum-verified CLI baked into `Containerfile.dev` is the supported release path.
 
 Default image repository for publishable builds:
 
@@ -175,18 +185,17 @@ The release contract is owned by `.release-tools.env` and `.goreleaser.yaml`:
 - Codeberg release asset: `release-manifest.json`
 - standalone issuer binaries: not uploaded
 
-Start the rootless Podman API socket before snapshot or publish commands:
+Enable the rootless Podman API socket before development-container, snapshot, or publish commands:
 
 ```bash
-systemctl --user start podman.socket
+systemctl --user enable --now podman.socket
 ```
 
 Run the local release preflight:
 
 ```bash
-make release-tools-install
-make verify
 make container-dev-build
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make verify
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot
@@ -213,7 +222,7 @@ Inside the shell:
 release-tools publish-tag vX.Y.Z
 ```
 
-The token needs Codeberg `write:repository` and `write:package` permissions. The container wrapper copies it into an external temporary directory, mounts it read-only, authenticates Podman with `--password-stdin`, and supplies the same secret file to release-tools and Helm. The temporary registry auth file exists only in the ephemeral development container.
+The token needs Codeberg `write:repository` and `write:package` permissions. Do not export it globally as `GITEA_TOKEN`. The container wrapper copies the external token file into an external temporary directory, mounts it read-only, authenticates Podman with `--password-stdin`, and supplies the same secret file to release-tools and Helm. The temporary registry auth file exists only in the ephemeral development container.
 
 GoReleaser output uses `.tmp/goreleaser` because release-tools `v3.5.0` treats Docker image references in `dist/artifacts.json` as filesystem paths. `dist/release-manifest.json` therefore records the chart artifact and OCI destination; GoReleaser remains responsible for the image.
 
@@ -231,16 +240,15 @@ Do not copy these examples into `.forgejo/workflows/` until the runner and relea
 - repository Actions enabled in Forgejo or Codeberg settings
 - a Linux amd64 host runner with user systemd available
 - runner label `podman`
-- runner host has required tools available for the selected workflow
+- runner host has Podman, Bash, Git, Make, and user systemd available
 - a Codeberg token with repository and package write access
 - a rootless Podman socket available to the development container
 
 The example CI flow covers the lightweight verification baseline:
 
-- `make platformctl-install`
-- `./hack/verify.sh`
-- `make build`
-- direct `go build`
+- `make container-dev-build`
+- `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make verify`
+- `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make build`
 
 The lightweight `ci.yml.example` workflow uses the published Go container directly. The release workflow builds `Containerfile.dev`, uses its pinned release toolchain, and forwards the host's rootless Podman socket for image builds and pushes.
 
