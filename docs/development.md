@@ -2,13 +2,14 @@
 
 ## Tooling
 
-- Go `1.25.12`
-- Helm `v3.17.4`
+- Go `1.26.5`
+- Helm `v4.2.3`
 - helm-docs `v1.14.2` for chart README generation
-- kubectl `v1.29.15`
+- kubectl `v1.29.15` as the baseline `kubectl` command
+- kubectl `v1.35.7` as `kubectl-1.35` for the Kubernetes 1.35 test lane
 - `platformctl v2.1.0`
 - `release-tools v3.5.0`
-- GoReleaser `2.16.0`
+- GoReleaser `2.17.0`
 - Debian Trixie Podman `5.4.2`
 - `Containerfile.dev` for the self-contained Linux amd64 development toolbox
 - bash for helper scripts
@@ -62,7 +63,7 @@ This repository separates runtime and development images:
 
 The runtime image stays minimal: it contains only the compiled `/issuer` binary in a distroless non-root image. It should not include shells, compilers, Helm, kubectl, jq, or development tools.
 
-The Linux amd64 development image contains the complete build and release toolchain, including platformctl and release-tools. Debian Trixie's Podman `5.4.2` package communicates with the host's rootless service and is also exposed as the GoReleaser-compatible `docker` command. The host checkout is mounted into `/workspace`; source files are not copied into the image for normal development.
+The Linux amd64 development image contains the complete build and release toolchain, including platformctl and release-tools. It installs matching `kubectl-1.29` and `kubectl-1.35` clients and links the baseline 1.29 client as `kubectl`. Debian Trixie's Podman `5.4.2` package communicates with the host's rootless service and is also exposed as the GoReleaser-compatible `docker` command. The host checkout is mounted into `/workspace`; source files are not copied into the image for normal development.
 
 Open an interactive shell:
 

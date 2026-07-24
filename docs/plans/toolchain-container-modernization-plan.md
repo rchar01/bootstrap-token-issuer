@@ -55,19 +55,19 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 - [x] Select explicit targets from Make, Kind, and GoReleaser callers.
 - [x] Remove `Containerfile.release` after both runtime paths build.
 - [x] Compare runtime image user, entrypoint, port, base, and binary behavior.
-- [ ] Commit the verified runtime consolidation.
+- [x] Commit the verified runtime consolidation.
 
 ## Phase 3: Pinned Toolbox Upgrade
 
-- [ ] Upgrade the toolbox and source builder to the latest verified Go 1.26
+- [x] Upgrade the toolbox and source builder to the latest verified Go 1.26
   patch release.
-- [ ] Upgrade to Helm 4 and the latest GoReleaser 2 release while retaining the
+- [x] Upgrade to Helm 4 and the latest GoReleaser 2 release while retaining the
   supported legacy `dockers` pipe.
-- [ ] Install checksum-verified `kubectl-1.29` and `kubectl-1.35` binaries, with
+- [x] Install checksum-verified `kubectl-1.29` and `kubectl-1.35` binaries, with
   `kubectl` defaulting to the 1.29 baseline.
-- [ ] Keep current latest pins for helm-docs, platformctl, release-tools, and
+- [x] Keep current latest pins for helm-docs, platformctl, release-tools, and
   Debian Trixie's Podman package.
-- [ ] Assert every installed tool version during the toolbox build.
+- [x] Assert every installed tool version during the toolbox build.
 - [ ] Commit the verified toolchain upgrade.
 
 ## Phase 4: Kubernetes Runtime Matrix
@@ -114,6 +114,7 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 | 2026-07-24 | Plan created and implementation authorized. | User requested one-pass implementation, verification, and phased commits. |
 | 2026-07-24 | Hardened current verification gates. | Shell syntax, lint success/failure paths, socket propagation, and `make release-check` passed, including snapshot and Kind E2E. |
 | 2026-07-24 | Consolidated source and GoReleaser runtime packaging. | Source build, release snapshot, image metadata/history comparison, and Kind E2E passed against the shared distroless runtime. |
+| 2026-07-24 | Upgraded the pinned development and release toolbox. | Go 1.26.5, Helm 4.2.3, kubectl 1.29.15/1.35.7, GoReleaser 2.17.0, and retained tool pins were asserted; verify, image build, and snapshot passed. |
 
 ## Decision Log
 

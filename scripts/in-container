@@ -7,7 +7,7 @@ if [[ "$#" -eq 0 ]]; then
 fi
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-image="${DEV_CONTAINER_IMAGE:-bootstrap-token-issuer-dev:go1.25}"
+image="${DEV_CONTAINER_IMAGE:-bootstrap-token-issuer-dev:go1.26}"
 podman_socket="${PODMAN_SOCKET:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}"
 podman_url="unix://$podman_socket"
 podman_command=(podman --url "$podman_url")

@@ -17,14 +17,14 @@ jobs:
   verify-and-build:
     runs-on: podman
     container:
-      image: golang:1.25-bookworm
+      image: golang:1.26.5-trixie@sha256:4ee9ffa999b4583ce281939cdff828763083610292f252279a0cee77473bd9a7
     steps:
       - name: Checkout
         uses: https://code.forgejo.org/actions/checkout@v4
 
       - name: Install CI deps
         env:
-          HELM_VERSION: v3.17.4
+          HELM_VERSION: v4.2.3
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git make tar gzip

@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1.7
 
-FROM golang:1.25.12-trixie@sha256:d41da62c5fa95d88bac8ea732451c00f76aefc5ba4931b694879f4ae15676db8
+FROM golang:1.26.5-trixie@sha256:4ee9ffa999b4583ce281939cdff828763083610292f252279a0cee77473bd9a7
 
-ARG HELM_VERSION=v3.17.4
+ARG HELM_VERSION=v4.2.3
 ARG HELM_DOCS_VERSION=v1.14.2
-ARG KUBECTL_VERSION=v1.29.15
-ARG GORELEASER_VERSION=2.16.0
+ARG KUBECTL_1_29_VERSION=v1.29.15
+ARG KUBECTL_1_35_VERSION=v1.35.7
+ARG GORELEASER_VERSION=2.17.0
 ARG PLATFORMCTL_VERSION=v2.1.0
 ARG RELEASE_TOOLS_VERSION=v3.5.0
 ARG PODMAN_VERSION=5.4.2+ds1-2+b2
@@ -29,33 +30,35 @@ RUN set -eu; \
     x86_64) helm_arch=amd64; helm_docs_arch=x86_64; kubectl_arch=amd64; goreleaser_arch=x86_64 ;; \
     *) printf 'the development release toolbox supports linux/amd64 only: %s\n' "$(uname -m)" >&2; exit 1 ;; \
   esac; \
-  test "${GORELEASER_VERSION}" = 2.16.0 || { printf 'unsupported GoReleaser version: %s\n' "${GORELEASER_VERSION}" >&2; exit 1; }; \
+  test "${HELM_VERSION}" = v4.2.3 || { printf 'unsupported Helm version: %s\n' "${HELM_VERSION}" >&2; exit 1; }; \
+  test "${HELM_DOCS_VERSION}" = v1.14.2 || { printf 'unsupported helm-docs version: %s\n' "${HELM_DOCS_VERSION}" >&2; exit 1; }; \
+  test "${GORELEASER_VERSION}" = 2.17.0 || { printf 'unsupported GoReleaser version: %s\n' "${GORELEASER_VERSION}" >&2; exit 1; }; \
   test "${PLATFORMCTL_VERSION}" = v2.1.0 || { printf 'unsupported platformctl version: %s\n' "${PLATFORMCTL_VERSION}" >&2; exit 1; }; \
   test "${RELEASE_TOOLS_VERSION}" = v3.5.0 || { printf 'unsupported release-tools version: %s\n' "${RELEASE_TOOLS_VERSION}" >&2; exit 1; }; \
   test "${PODMAN_VERSION}" = 5.4.2+ds1-2+b2 || { printf 'unsupported Podman package version: %s\n' "${PODMAN_VERSION}" >&2; exit 1; }; \
   test "$(podman --version)" = "podman version 5.4.2"; \
   helm_archive="helm-${HELM_VERSION}-linux-${helm_arch}.tar.gz"; \
   curl -fsSL "https://get.helm.sh/${helm_archive}" -o "/tmp/${helm_archive}"; \
-  curl -fsSL "https://get.helm.sh/${helm_archive}.sha256sum" -o "/tmp/${helm_archive}.sha256sum"; \
-  (cd /tmp && sha256sum -c "${helm_archive}.sha256sum"); \
+  printf '%s  %s\n' e9b88b4ee95b18c706839c28d3a0220e5bc470e9cd9262410c90793c45ff8b7c "/tmp/${helm_archive}" | sha256sum -c -; \
   tar -C /tmp -xzf "/tmp/${helm_archive}"; \
   install -m 0755 "/tmp/linux-${helm_arch}/helm" /usr/local/bin/helm; \
   docs_version="${HELM_DOCS_VERSION#v}"; \
   helm_docs_archive="helm-docs_${docs_version}_Linux_${helm_docs_arch}.tar.gz"; \
   curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/${HELM_DOCS_VERSION}/${helm_docs_archive}" -o "/tmp/${helm_docs_archive}"; \
-  curl -fsSL "https://github.com/norwoodj/helm-docs/releases/download/${HELM_DOCS_VERSION}/checksums.txt" -o /tmp/helm-docs-checksums.txt; \
-  grep "  ${helm_docs_archive}$" /tmp/helm-docs-checksums.txt > /tmp/helm-docs.sha256sum; \
-  (cd /tmp && sha256sum -c helm-docs.sha256sum); \
+  printf '%s  %s\n' a8cf72ada34fad93285ba2a452b38bdc5bd52cc9a571236244ec31022928d6cc "/tmp/${helm_docs_archive}" | sha256sum -c -; \
   mv "/tmp/${helm_docs_archive}" /tmp/helm-docs.tar.gz; \
   tar -C /tmp -xzf /tmp/helm-docs.tar.gz; \
   install -m 0755 /tmp/helm-docs /usr/local/bin/helm-docs; \
-  curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${kubectl_arch}/kubectl" -o /tmp/kubectl; \
-  curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${kubectl_arch}/kubectl.sha256" -o /tmp/kubectl.sha256; \
-  printf '%s  /tmp/kubectl\n' "$(cat /tmp/kubectl.sha256)" | sha256sum -c -; \
-  install -m 0755 /tmp/kubectl /usr/local/bin/kubectl; \
+  curl -fsSL "https://dl.k8s.io/release/${KUBECTL_1_29_VERSION}/bin/linux/${kubectl_arch}/kubectl" -o /tmp/kubectl-1.29; \
+  printf '%s  %s\n' 3473e14c7b024a6e5403c6401b273b3faff8e5b1fed022d633815eb3168e4516 /tmp/kubectl-1.29 | sha256sum -c -; \
+  install -m 0755 /tmp/kubectl-1.29 /usr/local/bin/kubectl-1.29; \
+  curl -fsSL "https://dl.k8s.io/release/${KUBECTL_1_35_VERSION}/bin/linux/${kubectl_arch}/kubectl" -o /tmp/kubectl-1.35; \
+  printf '%s  %s\n' 12e97f9d23a9f6cbb87b89becd6bd291e1a858a3379a4e11e2c822c4c1530052 /tmp/kubectl-1.35 | sha256sum -c -; \
+  install -m 0755 /tmp/kubectl-1.35 /usr/local/bin/kubectl-1.35; \
+  ln -s /usr/local/bin/kubectl-1.29 /usr/local/bin/kubectl; \
   goreleaser_archive="goreleaser_Linux_${goreleaser_arch}.tar.gz"; \
   curl -fsSL "https://github.com/goreleaser/goreleaser/releases/download/v${GORELEASER_VERSION}/${goreleaser_archive}" -o "/tmp/${goreleaser_archive}"; \
-  printf '%s  %s\n' eaae05b5eba07533bd0f06846b68c808399504784df00c62eb219541fc04e5e2 "/tmp/${goreleaser_archive}" | sha256sum -c -; \
+  printf '%s  %s\n' dde10e2d5a13cef969c0eec00c74f359c0ac306d702b1bd291ad9337b4e54c1d "/tmp/${goreleaser_archive}" | sha256sum -c -; \
   tar -C /tmp -xzf "/tmp/${goreleaser_archive}" goreleaser; \
   install -m 0755 /tmp/goreleaser /usr/local/bin/goreleaser; \
   platformctl_archive="platformctl_linux_amd64.tar.gz"; \
@@ -70,9 +73,15 @@ RUN set -eu; \
   printf '%s  %s\n' bd2eb0eec47aa2b198d9a3983bb1768572beb5cd8c5824dafcb57bc41cf24d44 "/tmp/${release_tools_asset}" | sha256sum -c -; \
   install -m 0755 "/tmp/${release_tools_asset}" /usr/local/bin/release-tools; \
   ln -s /usr/bin/podman /usr/local/bin/docker; \
+  test "$(go version)" = "go version go1.26.5 linux/amd64"; \
+  test "$(helm version --template '{{.Version}}')" = "${HELM_VERSION}"; \
+  test "$(helm-docs --version)" = "helm-docs version ${HELM_DOCS_VERSION#v}"; \
+  test "$(kubectl-1.29 version --client -o json | jq -r .clientVersion.gitVersion)" = "${KUBECTL_1_29_VERSION}"; \
+  test "$(kubectl-1.35 version --client -o json | jq -r .clientVersion.gitVersion)" = "${KUBECTL_1_35_VERSION}"; \
+  goreleaser --version | grep -F "GitVersion:    ${GORELEASER_VERSION}" >/dev/null; \
   test "$(platformctl version)" = "${PLATFORMCTL_VERSION#v}"; \
   test "$(release-tools version)" = "release-tools ${release_tools_version}"; \
-  rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl /tmp/kubectl.sha256 /tmp/goreleaser "/tmp/${goreleaser_archive}" "/tmp/${platformctl_archive}" /tmp/platformctl "/tmp/${release_tools_asset}"
+  rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl-1.29 /tmp/kubectl-1.35 /tmp/goreleaser "/tmp/${goreleaser_archive}" "/tmp/${platformctl_archive}" /tmp/platformctl "/tmp/${release_tools_asset}"
 
 RUN mkdir -p /workspace /tmp/home \
   && chmod 0777 /workspace /tmp/home \
