@@ -7,3 +7,4 @@ The plans should describe status, open decisions, and verification gaps without 
 - `bastion-compatibility-plan.md`: bastion contract compatibility and hardening checklist.
 - `implementation-plan.md`: broader implementation follow-up work toward production readiness.
 - `production-readiness-plan.md`: production readiness, staging validation, and release-hardening checklist.
+- `toolchain-container-modernization-plan.md`: pinned toolbox, shared runtime packaging, and Kubernetes compatibility matrix work.

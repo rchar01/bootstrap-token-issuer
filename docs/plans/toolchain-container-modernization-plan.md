@@ -1,0 +1,122 @@
+# Plan: Toolchain And Container Modernization
+
+## Goal
+
+Use one pinned Linux amd64 toolbox for development and release work, share one
+production runtime definition between source and GoReleaser builds, and
+strengthen release verification while preserving Kubernetes 1.29 as the client
+baseline and adding an explicit Kubernetes 1.35 runtime lane.
+
+## Scope
+
+- Harden Make and release checks before changing image definitions.
+- Keep `Containerfile.dev` as the combined development and release toolbox.
+- Consolidate source and GoReleaser runtime packaging in `Containerfile`.
+- Upgrade Go, Helm, GoReleaser, and eligible Go dependencies with immutable
+  image digests and verified download checksums.
+- Test Kubernetes 1.29 and 1.35 with matching kubectl clients and pinned Kind
+  node images.
+- Update documentation and release notes to match verified behavior.
+
+## Non-Goals
+
+- Do not merge development tools into the deployed issuer image.
+- Do not claim support for Kubernetes 1.30 through 1.34 without test lanes.
+- Do not upgrade Kubernetes Go modules beyond the 1.29 baseline.
+- Do not migrate to GoReleaser `dockers_v2` while release builds use Podman's
+  incomplete Buildx compatibility command.
+- Do not publish a release as part of this work.
+
+## Decisions
+
+- Kubernetes Go modules remain at `v0.29.15`.
+- Kubernetes 1.29 and 1.35 are the only claimed runtime minors.
+- Helm moves to the latest verified Helm 4 release.
+- Changes are implemented and committed in independently verified phases.
+- Optional host-side platformctl and release-tools installers remain for now;
+  the toolbox is still the canonical development and release environment.
+
+## Phase 1: Verification Gates
+
+- [ ] Make `make lint` fail when Go files need formatting.
+- [ ] Propagate the selected rootless Podman socket into nested toolbox commands.
+- [ ] Extend `make release-check` to exercise release-tools, GoReleaser, and a
+  complete snapshot in addition to source builds and runtime tests.
+- [ ] Clarify duplicate Make targets and generated-artifact cleanup without
+  removing documented public workflows.
+- [ ] Run targeted shell, Make, and repository verification.
+- [ ] Commit the verified gate hardening.
+
+## Phase 2: Runtime Packaging
+
+- [ ] Refactor `Containerfile` into source-build, shared runtime-base,
+  GoReleaser-runtime, and source-runtime targets.
+- [ ] Pin the Go builder and distroless runtime by immutable digest.
+- [ ] Select explicit targets from Make, Kind, and GoReleaser callers.
+- [ ] Remove `Containerfile.release` after both runtime paths build.
+- [ ] Compare runtime image user, entrypoint, port, base, and binary behavior.
+- [ ] Commit the verified runtime consolidation.
+
+## Phase 3: Pinned Toolbox Upgrade
+
+- [ ] Upgrade the toolbox and source builder to the latest verified Go 1.26
+  patch release.
+- [ ] Upgrade to Helm 4 and the latest GoReleaser 2 release while retaining the
+  supported legacy `dockers` pipe.
+- [ ] Install checksum-verified `kubectl-1.29` and `kubectl-1.35` binaries, with
+  `kubectl` defaulting to the 1.29 baseline.
+- [ ] Keep current latest pins for helm-docs, platformctl, release-tools, and
+  Debian Trixie's Podman package.
+- [ ] Assert every installed tool version during the toolbox build.
+- [ ] Commit the verified toolchain upgrade.
+
+## Phase 4: Kubernetes Runtime Matrix
+
+- [ ] Keep the existing profile as the Kubernetes 1.29 baseline and pin its
+  official Kind node image by digest.
+- [ ] Add a Kubernetes 1.35 profile pinned to its official Kind node image.
+- [ ] Split host-owned Kind lifecycle/image loading from toolbox-owned Helm and
+  API contract validation.
+- [ ] Add `e2e-kind-1.29`, `e2e-kind-1.35`, and aggregate `e2e-kind` targets.
+- [ ] Select the matching kubectl binary in each lane.
+- [ ] Run and commit both runtime lanes.
+
+## Phase 5: Go Dependencies And Documentation
+
+- [ ] Update the Go language/toolchain declaration for Go 1.26.
+- [ ] Review and update the Prometheus client separately; do not run a broad
+  `go get -u all`.
+- [ ] Run `go mod tidy` and review every module change.
+- [ ] Document the toolbox/runtime split, exact tool versions, Kubernetes 1.29
+  and 1.35 support contract, Helm 4 workflow, and accepted GoReleaser
+  deprecation.
+- [ ] Update `NEWS.md` and `CHANGELOG.md` without preparing or publishing a
+  release tag.
+- [ ] Commit the verified dependency and documentation changes.
+
+## Final Validation
+
+- [ ] Run formatting, lint, unit, integration, and repository verification.
+- [ ] Build the toolbox and assert all pinned versions.
+- [ ] Build both production image paths and compare their runtime contract.
+- [ ] Run GoReleaser config validation and a complete release-tools snapshot.
+- [ ] Run Helm 4 chart lint, template, package, and disposable OCI push checks.
+- [ ] Run Kubernetes 1.29 and 1.35 Kind lanes.
+- [ ] Run the complete ambient-free `make release-check`.
+- [ ] Run real-cluster staging validation when suitable access is available, or
+  record it as an explicit remaining release risk.
+- [ ] Review the full commit series and final worktree.
+
+## Progress Log
+
+| Date | Update | Evidence |
+| --- | --- | --- |
+| 2026-07-24 | Plan created and implementation authorized. | User requested one-pass implementation, verification, and phased commits. |
+
+## Decision Log
+
+| Date | Decision | Reason |
+| --- | --- | --- |
+| 2026-07-24 | Keep Kubernetes Go dependencies on 1.29 and test 1.29 plus 1.35 only. | Preserve the existing baseline while adding explicit modern-cluster evidence. |
+| 2026-07-24 | Keep one development/release toolbox and a separate minimal runtime. | Avoid shipping compilers and release tools in the production image. |
+| 2026-07-24 | Retain GoReleaser `dockers` on v2. | Podman 5.4 does not implement the Buildx interface required by `dockers_v2`. |
