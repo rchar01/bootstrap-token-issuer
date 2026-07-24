@@ -102,7 +102,7 @@ Audit events record action, user, result, error reason, and `token_id_redacted=t
 
 ## Cluster Requirements
 
-- Kubernetes `1.29` target baseline
+- Kubernetes `1.29` or `1.35`; 1.29 is the EOL compatibility baseline and intermediate minors are not currently part of the tested contract
 - bootstrap token authentication enabled on the API server
 - `tokencleaner` enabled or equivalent cleanup for expired bootstrap token Secrets
 - NetworkPolicy-capable CNI if policies are enabled

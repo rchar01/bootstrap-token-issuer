@@ -18,7 +18,7 @@
 
 ## Host Prerequisites
 
-The host needs Bash, Git, Make, Podman 5.x, user systemd, and the repository checkout. Full runtime-backed checks additionally need kind-factory, kind, Helm, kubectl, and the rootful Podman service on the host. Enable the rootless Podman API once:
+The host needs Bash, Git, Make, Podman 5.x, user systemd, and the repository checkout. Full runtime-backed checks additionally need kind-factory and the rootful Podman service; the repository installs pinned host Kind and kubectl clients, while Helm and contract validation run in the toolbox. Enable the rootless Podman API once:
 
 ```bash
 systemctl --user enable --now podman.socket
@@ -111,9 +111,11 @@ Concrete repo-tested values for lint, render, and verification live in `deployme
 
 This repository now treats `kind-factory` as the only supported cluster lifecycle owner for runtime-backed smoke tests: https://codeberg.org/rch/kind-factory
 
-Defaults used by `./hack/kind-e2e.sh`:
+The runtime matrix uses these profiles:
 
-- profile: `bootstrap-token-issuer-it`
+- Kubernetes 1.29 baseline: `bootstrap-token-issuer-it`
+- Kubernetes 1.35: `bootstrap-token-issuer-it-1-35`
+- pinned host Kind: `v0.32.0`
 - mode: `reuse`
 - binary discovery:
   - `KIND_FACTORY_BIN`
@@ -229,6 +231,8 @@ The token needs Codeberg `write:repository` and `write:package` permissions. Do 
 
 GoReleaser output uses `.tmp/goreleaser` because release-tools `v3.5.0` treats Docker image references in `dist/artifacts.json` as filesystem paths. `dist/release-manifest.json` therefore records the chart artifact and OCI destination; GoReleaser remains responsible for the image.
 
+GoReleaser 2.17 warns that its `dockers` pipe is deprecated. The repository retains that supported GoReleaser 2 path because `dockers_v2` requires the full Docker Buildx interface, while the pinned Podman client provides only a partial compatibility command. A future GoReleaser 3 migration requires a separately verified image-build strategy.
+
 ## CI
 
 This repository does not currently have configured Forgejo CI or release automation. Local releases use the pinned `release-tools` workflow above.
@@ -279,7 +283,7 @@ GOTMPDIR="$PWD/.tmp/go-build" go test ./internal/api -run 'Test(IssueBootstrapTo
 - keep Kubernetes object construction in `internal/kube`
 - use `gofmt`
 - preserve the `codeberg.org/rch/bootstrap-token-issuer` import path
-- preserve Kubernetes `1.29` compatibility
+- preserve the explicitly tested Kubernetes `1.29` and `1.35` contracts without claiming intermediate minors
 
 ## Chart Expectations
 

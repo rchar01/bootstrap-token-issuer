@@ -4,7 +4,9 @@ This file gives a short, release-oriented view of what changed between versions.
 
 ## Unreleased
 
-- the Linux amd64 development container now bundles the complete build and release toolchain on Debian Trixie and uses the host's rootless Podman service consistently
+- the pinned Linux amd64 toolbox now uses Go 1.26.5, Helm 4.2.3, GoReleaser 2.17.0, and matching Kubernetes 1.29 and 1.35 clients for development and release work
+- source and GoReleaser image builds now share one digest-pinned distroless runtime definition
+- runtime-backed release verification now covers the explicitly supported Kubernetes 1.29 and 1.35 lanes
 
 ## v0.2.0 - 2026-07-18
 

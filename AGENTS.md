@@ -22,6 +22,7 @@
 - Run repository verification in the toolbox: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make verify`
 - Validate release config: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml`
 - Build release snapshot: `DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot`
+- Run Kubernetes 1.29 and 1.35 runtime lanes: `make e2e-kind`
 - Lint the chart: `helm lint ./charts/bootstrap-token-issuer --set bootstrap.apiServer=https://10.0.0.1:6443`
 - Render the chart: `helm template bastion-token-issuer ./charts/bootstrap-token-issuer --namespace bastion-system --set bootstrap.apiServer=https://10.0.0.1:6443`
 
@@ -39,6 +40,7 @@
 - Only implement the bastion contract.
 - Do not reintroduce the old `/v1/tokens` API.
 - Do not reintroduce issuer-specific mTLS or JWT request requirements.
+- Keep Kubernetes Go modules on the `v0.29.15` baseline and claim runtime support only for the tested Kubernetes 1.29 and 1.35 lanes.
 - `ISSUER_BOOTSTRAP_API_SERVER` is required and must be written exactly into the generated bootstrap kubeconfig.
 - Bastion request contract:
   - issue: `user`, `reason`, `ttlSeconds`

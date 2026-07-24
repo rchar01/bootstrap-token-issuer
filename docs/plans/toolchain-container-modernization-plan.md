@@ -80,18 +80,18 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 - [x] Add `e2e-kind-1.29`, `e2e-kind-1.35`, and aggregate `e2e-kind` targets.
 - [x] Select the matching kubectl binary in each lane.
 - [x] Run both runtime lanes.
-- [ ] Commit the verified runtime matrix.
+- [x] Commit the verified runtime matrix.
 
 ## Phase 5: Go Dependencies And Documentation
 
-- [ ] Update the Go language/toolchain declaration for Go 1.26.
-- [ ] Review and update the Prometheus client separately; do not run a broad
+- [x] Update the Go language/toolchain declaration for Go 1.26.
+- [x] Review and update the Prometheus client separately; do not run a broad
   `go get -u all`.
-- [ ] Run `go mod tidy` and review every module change.
-- [ ] Document the toolbox/runtime split, exact tool versions, Kubernetes 1.29
+- [x] Run `go mod tidy` and review every module change.
+- [x] Document the toolbox/runtime split, exact tool versions, Kubernetes 1.29
   and 1.35 support contract, Helm 4 workflow, and accepted GoReleaser
   deprecation.
-- [ ] Update `NEWS.md` and `CHANGELOG.md` without preparing or publishing a
+- [x] Update `NEWS.md` and `CHANGELOG.md` without preparing or publishing a
   release tag.
 - [ ] Commit the verified dependency and documentation changes.
 
@@ -117,6 +117,7 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 | 2026-07-24 | Consolidated source and GoReleaser runtime packaging. | Source build, release snapshot, image metadata/history comparison, and Kind E2E passed against the shared distroless runtime. |
 | 2026-07-24 | Upgraded the pinned development and release toolbox. | Go 1.26.5, Helm 4.2.3, kubectl 1.29.15/1.35.7, GoReleaser 2.17.0, and retained tool pins were asserted; verify, image build, and snapshot passed. |
 | 2026-07-24 | Added Kubernetes 1.29 and 1.35 runtime lanes. | Both lane-specific tests and the ambient-free aggregate matrix passed; temporary Kind clusters and uniquely tagged host images were removed. |
+| 2026-07-24 | Updated Go metadata and Prometheus dependencies. | Go now declares 1.26.0 with toolchain 1.26.5; Prometheus moved to 1.24.1; Kubernetes modules remained at 0.29.15; module changes were reviewed after tidy. |
 
 ## Decision Log
 

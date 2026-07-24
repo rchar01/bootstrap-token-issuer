@@ -9,11 +9,16 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- moved the Linux amd64 development toolbox to Go 1.25.12 on Debian Trixie and baked in checksum-verified platformctl and release-tools binaries
+- upgraded the digest-pinned Linux amd64 development and release toolbox to Go 1.26.5, Helm 4.2.3, GoReleaser 2.17.0, and matching Kubernetes 1.29 and 1.35 clients
+- raised the Go module language requirement to 1.26.0 and set the preferred toolchain to Go 1.26.5
+- consolidated source and GoReleaser production images on one digest-pinned distroless runtime definition
+- added pinned Kubernetes 1.29 and 1.35 Kind lanes while retaining `v0.29.15` Kubernetes Go modules as the compatibility baseline
+- upgraded `github.com/prometheus/client_golang` to `v1.24.1` and refreshed its required transitive dependencies
 
 ### Fixed
 
 - routed outer and inner development-container image operations through the same rootless Podman socket and replaced the incompatible Bookworm client with Trixie's packaged Podman
+- expanded `make release-check` to validate release-tools, GoReleaser snapshot packaging, and both supported Kubernetes lanes
 
 ## [0.2.0] - 2026-07-18
 

@@ -2,8 +2,8 @@
 
 ## Release Criteria
 
-- Kubernetes compatibility target is still `1.29`
-- Kubernetes libraries remain on the `v0.29.x` line
+- Kubernetes compatibility targets are the runtime-tested `1.29` and `1.35` lanes
+- Kubernetes libraries remain on the exact `v0.29.15` compatibility baseline
 - Helm chart installs the bastion contract into `bastion-system`
 - Service name is `bastion-token-issuer`
 - Service port name is `http`
@@ -29,10 +29,7 @@ DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make container-build
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot
-CONTAINER_HOST=unix:///run/podman/podman.sock \
-  DOCKER_HOST=unix:///run/podman/podman.sock \
-  KIND_FACTORY_PODMAN_SOCKET=/run/podman/podman.sock \
-  ./hack/kind-e2e.sh
+make e2e-kind
 KUBECONFIG=/path/to/staging.kubeconfig \
   KUBE_CONTEXT=staging \
   STAGING_BOOTSTRAP_API_SERVER=https://staging-api.example.com:6443 \
@@ -88,6 +85,7 @@ Expected outcomes:
 - chart `appVersion` and default image tag both equal `X.Y.Z`
 - Codeberg release contains notes and `release-manifest.json`, but no issuer binary attachment
 - kind-factory-backed smoke test passes
+- dedicated Kubernetes 1.29 and 1.35 smoke lanes both pass with matching kubectl clients
 - kind-factory-backed smoke test reaches the issuer through the Kubernetes API server service proxy contract
 - kind-factory-backed smoke test authenticates with the returned bootstrap kubeconfig before revoke
 - kind-factory-backed smoke test confirms the returned bootstrap kubeconfig no longer authenticates after revoke

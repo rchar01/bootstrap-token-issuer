@@ -285,7 +285,7 @@ Exit criteria:
 
 ### 10. Define and test the Kubernetes support matrix
 
-Status: `pending`
+Status: `done`
 
 Goal:
 
@@ -293,14 +293,14 @@ Goal:
 
 Scope:
 
-- decide whether support is exactly `1.29` or `1.29+`
-- document the supported version policy
-- add a minimal runtime verification matrix if `1.29+` is claimed
+- retain Kubernetes 1.29 as the EOL compatibility baseline
+- support Kubernetes 1.35 through a separate pinned runtime lane
+- make no support claim for intermediate minors without dedicated evidence
 
 Exit criteria:
 
-- docs state the supported Kubernetes version range
-- verification matches the stated support claim
+- docs state that Kubernetes 1.29 and 1.35 are the tested targets
+- matching kubectl and pinned Kind lanes verify both targets
 
 ## Suggested Order
 

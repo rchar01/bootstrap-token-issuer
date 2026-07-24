@@ -2,6 +2,8 @@
 
 `bootstrap-token-issuer` is a Go service for bastion-driven Kubernetes access and recovery workflows. It issues and revokes Kubernetes bootstrap tokens in `kube-system` and returns a short-lived bootstrap kubeconfig to bastion callers.
 
+The tested runtime contract covers Kubernetes 1.29 and 1.35. Kubernetes 1.29 remains the client-library baseline for compatibility, despite being upstream end-of-life; intermediate Kubernetes minors are not currently claimed without dedicated runtime lanes.
+
 ## Contract
 
 This repository now implements only the bastion-facing contract.
