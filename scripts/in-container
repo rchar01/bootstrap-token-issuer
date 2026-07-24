@@ -124,8 +124,15 @@ run_args+=(--volume "$podman_socket:$podman_socket" --env "CONTAINER_HOST=$podma
 
 for name in \
 	KUBE_CONTEXT \
+	KUBECTL_BIN \
 	KIND_FACTORY_BIN \
 	KIND_FACTORY_PROFILES_DIR \
+	KIND_NAMESPACE \
+	KIND_RELEASE_NAME \
+	KIND_IMAGE_REPOSITORY \
+	KIND_IMAGE_TAG \
+	KIND_BOOTSTRAP_API_SERVER \
+	KIND_NETWORK_POLICY_ENABLED \
 	STAGING_NAMESPACE \
 	STAGING_SERVICE_NAME \
 	STAGING_SERVICE_PORT_NAME \
@@ -144,6 +151,8 @@ done
 
 container_command=("$@")
 if [[ -n "$secret_dir" ]]; then
+	# The inner bash process expands the intentionally single-quoted command.
+	# shellcheck disable=SC2016
 	container_command=(
 		bash -c
 		'podman login --authfile "$REGISTRY_AUTH_FILE" --username rch --password-stdin codeberg.org <"$RELEASE_TOKEN_FILE" >/dev/null && exec "$@"'

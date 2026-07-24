@@ -68,18 +68,19 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 - [x] Keep current latest pins for helm-docs, platformctl, release-tools, and
   Debian Trixie's Podman package.
 - [x] Assert every installed tool version during the toolbox build.
-- [ ] Commit the verified toolchain upgrade.
+- [x] Commit the verified toolchain upgrade.
 
 ## Phase 4: Kubernetes Runtime Matrix
 
-- [ ] Keep the existing profile as the Kubernetes 1.29 baseline and pin its
+- [x] Keep the existing profile as the Kubernetes 1.29 baseline and pin its
   official Kind node image by digest.
-- [ ] Add a Kubernetes 1.35 profile pinned to its official Kind node image.
-- [ ] Split host-owned Kind lifecycle/image loading from toolbox-owned Helm and
+- [x] Add a Kubernetes 1.35 profile pinned to its official Kind node image.
+- [x] Split host-owned Kind lifecycle/image loading from toolbox-owned Helm and
   API contract validation.
-- [ ] Add `e2e-kind-1.29`, `e2e-kind-1.35`, and aggregate `e2e-kind` targets.
-- [ ] Select the matching kubectl binary in each lane.
-- [ ] Run and commit both runtime lanes.
+- [x] Add `e2e-kind-1.29`, `e2e-kind-1.35`, and aggregate `e2e-kind` targets.
+- [x] Select the matching kubectl binary in each lane.
+- [x] Run both runtime lanes.
+- [ ] Commit the verified runtime matrix.
 
 ## Phase 5: Go Dependencies And Documentation
 
@@ -115,6 +116,7 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 | 2026-07-24 | Hardened current verification gates. | Shell syntax, lint success/failure paths, socket propagation, and `make release-check` passed, including snapshot and Kind E2E. |
 | 2026-07-24 | Consolidated source and GoReleaser runtime packaging. | Source build, release snapshot, image metadata/history comparison, and Kind E2E passed against the shared distroless runtime. |
 | 2026-07-24 | Upgraded the pinned development and release toolbox. | Go 1.26.5, Helm 4.2.3, kubectl 1.29.15/1.35.7, GoReleaser 2.17.0, and retained tool pins were asserted; verify, image build, and snapshot passed. |
+| 2026-07-24 | Added Kubernetes 1.29 and 1.35 runtime lanes. | Both lane-specific tests and the ambient-free aggregate matrix passed; temporary Kind clusters and uniquely tagged host images were removed. |
 
 ## Decision Log
 

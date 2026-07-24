@@ -135,11 +135,13 @@ The authoritative runtime access values are:
 - `KIND_FACTORY_CONTEXT`
 - `KIND_FACTORY_CLUSTER_NAME`
 
-Typical flow:
+Run both supported Kubernetes lanes:
 
 ```bash
-./hack/kind-e2e.sh
+make e2e-kind
 ```
+
+Use `make e2e-kind-1.29` or `make e2e-kind-1.35` for a single lane. These targets install pinned repo-local Kind and kubectl clients, route host lifecycle operations through the rootful Podman socket, and run Helm plus API contract checks in the development toolbox.
 
 The script builds the local issuer image, loads it through `kind-factory image load`, installs the chart into the handed-off cluster, and validates the exact bastion API server proxy contract. It also uses the returned bootstrap kubeconfig to authenticate as `system:bootstrap:<tokenID>` before revoke and verifies the credential no longer authenticates after revoke.
 

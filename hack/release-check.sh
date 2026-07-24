@@ -32,9 +32,6 @@ if [[ ! -S "$kind_factory_podman_socket" ]]; then
 	printf 'rootful Podman socket is unavailable: %s\n' "$kind_factory_podman_socket" >&2
 	exit 1
 fi
-CONTAINER_HOST="unix://$kind_factory_podman_socket" \
-	DOCKER_HOST="unix://$kind_factory_podman_socket" \
-	KIND_FACTORY_PODMAN_SOCKET="$kind_factory_podman_socket" \
-	./hack/kind-e2e.sh
+KIND_FACTORY_PODMAN_SOCKET="$kind_factory_podman_socket" make e2e-kind
 
 printf 'release-check completed successfully\n'
