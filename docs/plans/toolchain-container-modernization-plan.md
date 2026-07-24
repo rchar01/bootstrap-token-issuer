@@ -45,16 +45,16 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 - [x] Clarify duplicate Make targets and generated-artifact cleanup without
   removing documented public workflows.
 - [x] Run targeted shell, Make, and repository verification.
-- [ ] Commit the verified gate hardening.
+- [x] Commit the verified gate hardening.
 
 ## Phase 2: Runtime Packaging
 
-- [ ] Refactor `Containerfile` into source-build, shared runtime-base,
+- [x] Refactor `Containerfile` into source-build, shared runtime-base,
   GoReleaser-runtime, and source-runtime targets.
-- [ ] Pin the Go builder and distroless runtime by immutable digest.
-- [ ] Select explicit targets from Make, Kind, and GoReleaser callers.
-- [ ] Remove `Containerfile.release` after both runtime paths build.
-- [ ] Compare runtime image user, entrypoint, port, base, and binary behavior.
+- [x] Pin the Go builder and distroless runtime by immutable digest.
+- [x] Select explicit targets from Make, Kind, and GoReleaser callers.
+- [x] Remove `Containerfile.release` after both runtime paths build.
+- [x] Compare runtime image user, entrypoint, port, base, and binary behavior.
 - [ ] Commit the verified runtime consolidation.
 
 ## Phase 3: Pinned Toolbox Upgrade
@@ -113,6 +113,7 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 | --- | --- | --- |
 | 2026-07-24 | Plan created and implementation authorized. | User requested one-pass implementation, verification, and phased commits. |
 | 2026-07-24 | Hardened current verification gates. | Shell syntax, lint success/failure paths, socket propagation, and `make release-check` passed, including snapshot and Kind E2E. |
+| 2026-07-24 | Consolidated source and GoReleaser runtime packaging. | Source build, release snapshot, image metadata/history comparison, and Kind E2E passed against the shared distroless runtime. |
 
 ## Decision Log
 

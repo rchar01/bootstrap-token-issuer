@@ -41,10 +41,11 @@ dockers:
       - issuer
     goos: linux
     goarch: amd64
-    dockerfile: Containerfile.release
+    dockerfile: Containerfile
     image_templates:
       - "codeberg.org/rch/bootstrap-token-issuer:{{ .Version }}"
     build_flag_templates:
+      - --target=goreleaser-runtime
       - --pull
       - --platform=linux/amd64
       - --label=org.opencontainers.image.created={{ .Date }}

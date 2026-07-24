@@ -1,6 +1,0 @@
-FROM gcr.io/distroless/static-debian13:nonroot
-
-WORKDIR /
-COPY issuer /issuer
-EXPOSE 8080
-ENTRYPOINT ["/issuer"]

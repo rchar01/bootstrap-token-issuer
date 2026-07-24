@@ -57,7 +57,7 @@ By default, `make build`, `make container-build`, and `make container-push` deri
 
 This repository separates runtime and development images:
 
-- `Containerfile` builds the production image used by `make container-build` and the Helm chart.
+- `Containerfile` builds the Linux amd64 production image used by `make container-build` and the Helm chart.
 - `Containerfile.dev` builds a local toolbox image used by `make shell` and `make in-container COMMAND=...`.
 
 The runtime image stays minimal: it contains only the compiled `/issuer` binary in a distroless non-root image. It should not include shells, compilers, Helm, kubectl, jq, or development tools.

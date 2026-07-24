@@ -177,7 +177,7 @@ check-podman-socket:
 	@test -S "$(PODMAN_SOCKET)" || { printf 'rootless Podman socket is unavailable: %s\n' "$(PODMAN_SOCKET)" >&2; printf '%s\n' 'start it with: systemctl --user enable --now podman.socket' >&2; exit 1; }
 
 container-build: check-podman-socket ## Build the container image
-	$(PODMAN) build -t $(IMAGE) -f Containerfile --build-arg VERSION=$(VERSION) --build-arg GIT_COMMIT=$(GIT_COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) .
+	$(PODMAN) build --platform linux/amd64 --target source-runtime -t $(IMAGE) -f Containerfile --build-arg VERSION=$(VERSION) --build-arg GIT_COMMIT=$(GIT_COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) .
 
 container-push: container-build ## Build and push the container image
 	$(PODMAN) push $(IMAGE)

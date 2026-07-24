@@ -98,8 +98,7 @@ Expected outcomes:
 
 ## Artifact Checks
 
-- `Containerfile` builds a non-root image
-- `Containerfile.release` packages the GoReleaser binary in the non-root runtime image
+- `Containerfile` builds Linux amd64 source and GoReleaser targets from one non-root runtime definition
 - `Containerfile.dev` builds a development toolbox image only and is not deployed
 - `.dockerignore` excludes unnecessary local artifacts
 - README and docs reference only the bastion contract

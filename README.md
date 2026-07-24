@@ -198,7 +198,7 @@ GOTMPDIR="$PWD/.tmp/go-build" go test ./...
 
 ## Container Images
 
-`Containerfile` builds local production images from source. `Containerfile.release` packages the GoReleaser-built issuer into the same distroless non-root runtime shape.
+`Containerfile` provides Linux amd64 source-build and GoReleaser targets that share the same distroless non-root runtime definition.
 
 `Containerfile.dev` builds a Linux amd64 development toolbox from Go 1.25.12 on Debian Trixie. It includes Go, Make, Git, Helm, kubectl, helm-docs, platformctl, release-tools, GoReleaser, curl, jq, and Podman 5.4.2. The repository is mounted at `/workspace`; image operations use the host's rootless Podman service through its Unix socket. The toolbox is intended for local development and CI-like command execution, not Kubernetes deployment.
 

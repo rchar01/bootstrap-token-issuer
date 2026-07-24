@@ -100,7 +100,7 @@ if [[ -z "$BOOTSTRAP_API_SERVER" ]]; then
 	exit 1
 fi
 
-podman build -t "$IMAGE_REPOSITORY:$IMAGE_TAG" .
+podman build --platform linux/amd64 --target source-runtime -t "$IMAGE_REPOSITORY:$IMAGE_TAG" .
 "$KIND_FACTORY_BIN" image load --profile "$KIND_FACTORY_PROFILE" --image "$IMAGE_REPOSITORY:$IMAGE_TAG" >/dev/null
 
 kctl create namespace "$NAMESPACE" --dry-run=client -o yaml | kctl apply -f - >/dev/null
