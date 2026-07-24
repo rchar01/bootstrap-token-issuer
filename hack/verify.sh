@@ -8,6 +8,7 @@ if [[ -n "$unformatted" ]]; then
 	exit 1
 fi
 GOTMPDIR="$PWD/.tmp/go-build" go test ./...
+./hack/kind-e2e-test.sh
 
 platformctl_bin="${PLATFORMCTL_BIN:-}"
 if [[ -z "$platformctl_bin" ]]; then

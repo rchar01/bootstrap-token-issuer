@@ -145,6 +145,8 @@ make e2e-kind
 
 Use `make e2e-kind-1.29` or `make e2e-kind-1.35` for a single lane. These targets install pinned repo-local Kind and kubectl clients, route host lifecycle operations through the rootful Podman socket, and run Helm plus API contract checks in the development toolbox.
 
+By default, each invocation generates a unique cluster name and removes only that cluster. Set `KIND_FACTORY_CLUSTER_NAME` to use a stable cluster name; reuse-mode runs then preserve that caller-managed cluster. `KEEP_KIND_CLUSTER=true` also preserves an invocation-generated cluster for debugging.
+
 The script builds the local issuer image, loads it through `kind-factory image load`, installs the chart into the handed-off cluster, and validates the exact bastion API server proxy contract. It also uses the returned bootstrap kubeconfig to authenticate as `system:bootstrap:<tokenID>` before revoke and verifies the credential no longer authenticates after revoke.
 
 `kind-factory` is sufficient for repository regression testing of chart install, service proxy access, issuer RBAC, Secret creation/deletion, and bootstrap-token authentication. A real staging cluster is still required before production rollout when CNI NetworkPolicy behavior, API server endpoint routing, control-plane flags, audit policy, or cloud/firewall behavior can differ from kind.

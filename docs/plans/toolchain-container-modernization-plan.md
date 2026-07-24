@@ -93,20 +93,20 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
   deprecation.
 - [x] Update `NEWS.md` and `CHANGELOG.md` without preparing or publishing a
   release tag.
-- [ ] Commit the verified dependency and documentation changes.
+- [x] Commit the verified dependency and documentation changes.
 
 ## Final Validation
 
-- [ ] Run formatting, lint, unit, integration, and repository verification.
-- [ ] Build the toolbox and assert all pinned versions.
-- [ ] Build both production image paths and compare their runtime contract.
-- [ ] Run GoReleaser config validation and a complete release-tools snapshot.
-- [ ] Run Helm 4 chart lint, template, package, and disposable OCI push checks.
-- [ ] Run Kubernetes 1.29 and 1.35 Kind lanes.
-- [ ] Run the complete ambient-free `make release-check`.
-- [ ] Run real-cluster staging validation when suitable access is available, or
+- [x] Run formatting, lint, unit, integration, and repository verification.
+- [x] Build the toolbox and assert all pinned versions.
+- [x] Build both production image paths and compare their runtime contract.
+- [x] Run GoReleaser config validation and a complete release-tools snapshot.
+- [x] Run Helm 4 chart lint, template, package, and disposable OCI push checks.
+- [x] Run Kubernetes 1.29 and 1.35 Kind lanes.
+- [x] Run the complete ambient-free `make release-check`.
+- [x] Run real-cluster staging validation when suitable access is available, or
   record it as an explicit remaining release risk.
-- [ ] Review the full commit series and final worktree.
+- [x] Review the full commit series and final worktree.
 
 ## Progress Log
 
@@ -118,6 +118,9 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 | 2026-07-24 | Upgraded the pinned development and release toolbox. | Go 1.26.5, Helm 4.2.3, kubectl 1.29.15/1.35.7, GoReleaser 2.17.0, and retained tool pins were asserted; verify, image build, and snapshot passed. |
 | 2026-07-24 | Added Kubernetes 1.29 and 1.35 runtime lanes. | Both lane-specific tests and the ambient-free aggregate matrix passed; temporary Kind clusters and uniquely tagged host images were removed. |
 | 2026-07-24 | Updated Go metadata and Prometheus dependencies. | Go now declares 1.26.0 with toolchain 1.26.5; Prometheus moved to 1.24.1; Kubernetes modules remained at 0.29.15; module changes were reviewed after tidy. |
+| 2026-07-24 | Completed local modernization validation. | The ambient-free release check passed, Helm 4.2.3 pushed and pulled the packaged chart through a disposable OCI registry with matching digests, and staging validation remains unrun because no suitable kubeconfig was available. |
+| 2026-07-24 | Corrected cleanup ownership and revoke validation after final review. | Generated clusters now use caller-unique names, explicit reuse clusters are preserved, repository tests cover lifecycle ownership, revoke requires `.revoked == true` plus an expected authentication rejection while administrative access remains healthy, and the ambient-free release check passed again across both runtime lanes with no leftover Kind clusters or temporary images. |
+| 2026-07-24 | Completed final series review. | Independent patch review reported no remaining findings; real-cluster staging validation remains the documented operational risk. |
 
 ## Decision Log
 

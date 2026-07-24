@@ -20,6 +20,17 @@ kind_factory_podman_socket="${KIND_FACTORY_PODMAN_SOCKET:-/run/podman/podman.soc
 podman_url="unix://$kind_factory_podman_socket"
 podman_command=(podman --url "$podman_url")
 
+if [[ -n "${KIND_FACTORY_CLUSTER_NAME:-}" ]]; then
+	cluster_name="$KIND_FACTORY_CLUSTER_NAME"
+	cluster_owned=false
+else
+	cluster_name="bti-e2e-$(date -u +%s)-$$"
+	cluster_owned=true
+fi
+if [[ "$KIND_FACTORY_MODE" == "ephemeral" ]]; then
+	cluster_owned=true
+fi
+
 export KIND_FACTORY_PROFILES_DIR
 export KIND_FACTORY_PODMAN_SOCKET="$kind_factory_podman_socket"
 export CONTAINER_HOST="$podman_url"
@@ -48,9 +59,9 @@ cleanup() {
 	local cleanup_failed=false
 	trap - EXIT
 
-	if [[ "$KEEP_CLUSTER" != "true" && "$cluster_attempted" == "true" ]]; then
-		if ! "$KIND_FACTORY_BIN" down --profile "$KIND_FACTORY_PROFILE" >/dev/null 2>&1; then
-			printf 'failed to remove Kind profile %s\n' "$KIND_FACTORY_PROFILE" >&2
+	if [[ "$KEEP_CLUSTER" != "true" && "$cluster_attempted" == "true" && "$cluster_owned" == "true" ]]; then
+		if ! "$KIND_FACTORY_BIN" down --profile "$KIND_FACTORY_PROFILE" --name "$cluster_name" >/dev/null 2>&1; then
+			printf 'failed to remove Kind cluster %s\n' "$cluster_name" >&2
 			cleanup_failed=true
 		fi
 	fi
@@ -68,8 +79,8 @@ cleanup() {
 trap cleanup EXIT
 
 cluster_attempted=true
-"$KIND_FACTORY_BIN" up --profile "$KIND_FACTORY_PROFILE" --mode "$KIND_FACTORY_MODE" >/dev/null
-eval "$("$KIND_FACTORY_BIN" env --profile "$KIND_FACTORY_PROFILE")"
+"$KIND_FACTORY_BIN" up --profile "$KIND_FACTORY_PROFILE" --name "$cluster_name" --mode "$KIND_FACTORY_MODE" >/dev/null
+eval "$("$KIND_FACTORY_BIN" env --profile "$KIND_FACTORY_PROFILE" --name "$cluster_name" --mode "$KIND_FACTORY_MODE")"
 
 if [[ -z "${KIND_FACTORY_KUBECONFIG:-}" || -z "${KIND_FACTORY_CONTEXT:-}" ]]; then
 	printf 'kind-factory did not export KIND_FACTORY_KUBECONFIG and KIND_FACTORY_CONTEXT\n' >&2
@@ -79,7 +90,7 @@ fi
 "${podman_command[@]}" build --platform linux/amd64 --target source-runtime \
 	-t "$IMAGE_REPOSITORY:$IMAGE_TAG" -f "$repo_root/Containerfile" "$repo_root"
 image_built=true
-"$KIND_FACTORY_BIN" image load --profile "$KIND_FACTORY_PROFILE" --image "$IMAGE_REPOSITORY:$IMAGE_TAG" >/dev/null
+"$KIND_FACTORY_BIN" image load --profile "$KIND_FACTORY_PROFILE" --name "$cluster_name" --image "$IMAGE_REPOSITORY:$IMAGE_TAG" >/dev/null
 
 KUBECONFIG="$KIND_FACTORY_KUBECONFIG" \
 	KUBE_CONTEXT="$KIND_FACTORY_CONTEXT" \
