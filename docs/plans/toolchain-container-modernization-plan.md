@@ -38,13 +38,13 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 
 ## Phase 1: Verification Gates
 
-- [ ] Make `make lint` fail when Go files need formatting.
-- [ ] Propagate the selected rootless Podman socket into nested toolbox commands.
-- [ ] Extend `make release-check` to exercise release-tools, GoReleaser, and a
+- [x] Make `make lint` fail when Go files need formatting.
+- [x] Propagate the selected rootless Podman socket into nested toolbox commands.
+- [x] Extend `make release-check` to exercise release-tools, GoReleaser, and a
   complete snapshot in addition to source builds and runtime tests.
-- [ ] Clarify duplicate Make targets and generated-artifact cleanup without
+- [x] Clarify duplicate Make targets and generated-artifact cleanup without
   removing documented public workflows.
-- [ ] Run targeted shell, Make, and repository verification.
+- [x] Run targeted shell, Make, and repository verification.
 - [ ] Commit the verified gate hardening.
 
 ## Phase 2: Runtime Packaging
@@ -112,6 +112,7 @@ baseline and adding an explicit Kubernetes 1.35 runtime lane.
 | Date | Update | Evidence |
 | --- | --- | --- |
 | 2026-07-24 | Plan created and implementation authorized. | User requested one-pass implementation, verification, and phased commits. |
+| 2026-07-24 | Hardened current verification gates. | Shell syntax, lint success/failure paths, socket propagation, and `make release-check` passed, including snapshot and Kind E2E. |
 
 ## Decision Log
 

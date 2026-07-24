@@ -1,3 +1,6 @@
+SHELL := /bin/sh
+.DEFAULT_GOAL := help
+
 APP_NAME := bootstrap-token-issuer
 BINARY := issuer
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || printf dev)
@@ -155,8 +158,7 @@ check-chart-docs: platformctl-install ## Regenerate chart docs and verify they a
 check-chart-schema: ## Validate chart values schema via helm lint
 	helm lint $(CHART_DIR) --set bootstrap.apiServer=$(HELM_BOOTSTRAP_API_SERVER) --set networkPolicy.apiServerCIDRs[0]=$(HELM_API_SERVER_CIDR) --set networkPolicy.apiServerProxyCIDRs[0]=$(HELM_API_SERVER_PROXY_CIDR)
 
-helm-lint: platformctl-install ## Verify chart through deployment values
-	$(PLATFORMCTL) verify-values
+helm-lint: verify-values ## Compatibility alias for verify-values
 
 verify-values: platformctl-install ## Verify deployment values overlays with platformctl
 	$(PLATFORMCTL) verify-values
@@ -203,4 +205,4 @@ release-check: ## Run full release verification including e2e
 	./hack/release-check.sh
 
 clean: ## Remove build artifacts
-	rm -rf bin .tmp/go-build .tmp/platformctl-src .tmp/platformctl-ref .tmp/platformctl-version .tmp/release-tools-version .tmp/bin/platformctl .tmp/bin/release-tools
+	rm -rf bin .tmp/go-build .tmp/go-mod .tmp/goreleaser .tmp/platformctl-src .tmp/platformctl-ref .tmp/platformctl-version .tmp/release-tools-version .tmp/bin/platformctl .tmp/bin/release-tools

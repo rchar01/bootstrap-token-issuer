@@ -68,6 +68,7 @@ run_args=(
 	--env GOCACHE=/workspace/.tmp/go-build
 	--env GOTMPDIR=/workspace/.tmp/go-build
 	--env GOMODCACHE=/workspace/.tmp/go-mod
+	--env "PODMAN_SOCKET=$podman_socket"
 )
 
 if [[ -n "${RELEASE_TOOLS_DIR:-}" ]]; then

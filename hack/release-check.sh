@@ -17,6 +17,15 @@ DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container go build -trimpath -o bin/issu
 printf 'running make container-build in development toolbox\n'
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container make container-build
 
+printf 'checking release-tools prerequisites in development toolbox\n'
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
+
+printf 'checking GoReleaser configuration in development toolbox\n'
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml
+
+printf 'building release snapshot in development toolbox\n'
+DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot
+
 printf 'running kind-factory-backed end-to-end smoke test\n'
 kind_factory_podman_socket="${KIND_FACTORY_PODMAN_SOCKET:-/run/podman/podman.sock}"
 if [[ ! -S "$kind_factory_podman_socket" ]]; then
