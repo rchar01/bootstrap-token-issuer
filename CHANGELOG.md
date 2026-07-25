@@ -19,6 +19,7 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - routed outer and inner development-container image operations through the same rootless Podman socket and replaced the incompatible Bookworm client with Trixie's packaged Podman
 - expanded `make release-check` to validate release-tools, GoReleaser snapshot packaging, and both supported Kubernetes lanes
+- hardened Kind and staging revoke validation to require an explicit successful response and distinguish credential rejection from API or administrative access failures
 
 ## [0.2.0] - 2026-07-18
 

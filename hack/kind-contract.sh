@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=auth-revocation.sh
+source "$script_dir/auth-revocation.sh"
+
 kubectl_bin="${KUBECTL_BIN:-kubectl}"
 KUBE_CONTEXT="${KUBE_CONTEXT:?KUBE_CONTEXT is required}"
 NAMESPACE="${KIND_NAMESPACE:-bastion-system}"
@@ -146,7 +150,7 @@ kctl -n kube-system get secret "bootstrap-token-$token_id" >/dev/null
 if ! delete_response="$(raw_post "${SERVICE_PROXY_PATH}/v1/bootstrap-token/revoke" "{\"tokenId\":\"$token_id\"}")"; then
 	contract_fail "${SERVICE_PROXY_PATH}/v1/bootstrap-token/revoke"
 fi
-if ! printf '%s' "$delete_response" | jq -e '.revoked == true' >/dev/null; then
+if ! revoke_response_is_success "$delete_response"; then
 	printf 'revoke response must be valid JSON with revoked set to true\n' >&2
 	exit 1
 fi
@@ -156,29 +160,12 @@ if kctl -n kube-system get secret "bootstrap-token-$token_id" >/dev/null 2>&1; t
 	exit 1
 fi
 
-last_auth_state=authenticated
-for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
-	auth_error=""
-	if auth_error="$("$kubectl_bin" --kubeconfig "$bootstrap_kubeconfig_file" auth whoami 2>&1)"; then
-		last_auth_state=authenticated
-	else
-		last_auth_state=unexpected_failure
-		case "$auth_error" in
-		*Unauthorized* | *"provide credentials"*)
-			if kctl auth whoami >/dev/null 2>&1; then
-				printf 'kind-factory-backed API server proxy smoke flow completed successfully\n'
-				exit 0
-			fi
-			last_auth_state=admin_unavailable
-			;;
-		esac
-	fi
-	if [[ "$attempt" -lt 12 ]]; then
-		sleep 5
-	fi
-done
+if wait_for_authentication_rejection "$kubectl_bin" "$bootstrap_kubeconfig_file" 55 5; then
+	printf 'kind-factory-backed API server proxy smoke flow completed successfully\n'
+	exit 0
+fi
 
-if [[ "$last_auth_state" == "authenticated" ]]; then
+if [[ "$AUTH_REJECTION_RESULT" == "authenticated" ]]; then
 	printf 'bootstrap kubeconfig still authenticated after revoke propagation wait\n' >&2
 else
 	printf 'bootstrap authentication did not return an expected rejection while administrative access remained healthy\n' >&2

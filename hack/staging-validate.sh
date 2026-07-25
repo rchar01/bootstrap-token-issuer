@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=auth-revocation.sh
+source "$script_dir/auth-revocation.sh"
+
 NAMESPACE="${STAGING_NAMESPACE:-bastion-system}"
+kubectl_bin="${KUBECTL_BIN:-kubectl}"
 SERVICE_NAME="${STAGING_SERVICE_NAME:-bastion-token-issuer}"
 SERVICE_PORT_NAME="${STAGING_SERVICE_PORT_NAME:-http}"
 CONFIGMAP_NAME="${STAGING_CONFIGMAP_NAME:-$SERVICE_NAME}"
@@ -24,7 +29,7 @@ need_cmd() {
 }
 
 kctl() {
-	local args=(kubectl)
+	local args=("$kubectl_bin")
 	if [[ -n "${KUBECONFIG:-}" ]]; then
 		args+=(--kubeconfig "$KUBECONFIG")
 	fi
@@ -38,7 +43,7 @@ raw_post() {
 	local path="$1"
 	local body="$2"
 	local attempts="${3:-5}"
-	local args=(kubectl)
+	local args=("$kubectl_bin")
 	local body_file=""
 	local response=""
 	local attempt
@@ -73,7 +78,8 @@ contract_fail() {
 	exit 1
 }
 
-need_cmd kubectl
+need_cmd "$kubectl_bin"
+need_cmd jq
 need_cmd timeout
 
 tmpdir="$(mktemp -d)"
@@ -141,12 +147,12 @@ fi
 
 bootstrap_kubeconfig_file="$tmpdir/bootstrap-kubeconfig.yaml"
 printf '%b' "$bootstrap_kubeconfig" >"$bootstrap_kubeconfig_file"
-bootstrap_username="$(kubectl --kubeconfig "$bootstrap_kubeconfig_file" auth whoami -o jsonpath='{.status.userInfo.username}')"
+bootstrap_username="$("$kubectl_bin" --kubeconfig "$bootstrap_kubeconfig_file" auth whoami -o jsonpath='{.status.userInfo.username}')"
 if [[ "$bootstrap_username" != "system:bootstrap:$issued_token_id" ]]; then
 	printf 'bootstrap kubeconfig authenticated as unexpected bootstrap identity\n' >&2
 	exit 1
 fi
-bootstrap_groups="$(kubectl --kubeconfig "$bootstrap_kubeconfig_file" auth whoami -o jsonpath='{range .status.userInfo.groups[*]}{.}{"\n"}{end}')"
+bootstrap_groups="$("$kubectl_bin" --kubeconfig "$bootstrap_kubeconfig_file" auth whoami -o jsonpath='{range .status.userInfo.groups[*]}{.}{"\n"}{end}')"
 if ! printf '%s\n' "$bootstrap_groups" | grep -Fxq "$EXPECTED_BOOTSTRAP_GROUP"; then
 	printf 'bootstrap kubeconfig missing expected bootstrap group %s\n' "$EXPECTED_BOOTSTRAP_GROUP" >&2
 	exit 1
@@ -157,9 +163,8 @@ kctl -n kube-system get secret "bootstrap-token-$issued_token_id" >/dev/null
 if ! revoke_response="$(raw_post "${SERVICE_PROXY_PATH}/v1/bootstrap-token/revoke" "{\"tokenId\":\"$issued_token_id\"}")"; then
 	contract_fail "${SERVICE_PROXY_PATH}/v1/bootstrap-token/revoke"
 fi
-revoked="true"
-if ! printf '%s' "$revoke_response" | grep -q '"revoked":'; then
-	printf 'revoke response missing revoked field\n' >&2
+if ! revoke_response_is_success "$revoke_response"; then
+	printf 'revoke response must be valid JSON with revoked set to true\n' >&2
 	exit 1
 fi
 
@@ -167,15 +172,16 @@ if kctl -n kube-system get secret "bootstrap-token-$issued_token_id" >/dev/null 
 	printf 'bootstrap token secret still exists after revoke\n' >&2
 	exit 1
 fi
+revoked="true"
 
-deadline=$((SECONDS + REVOKE_PROPAGATION_SECONDS))
-while (( SECONDS < deadline )); do
-	if ! kubectl --kubeconfig "$bootstrap_kubeconfig_file" auth whoami >/dev/null 2>&1; then
-		printf 'staging validation completed successfully\n'
-		exit 0
-	fi
-	sleep 5
-done
+if wait_for_authentication_rejection "$kubectl_bin" "$bootstrap_kubeconfig_file" "$REVOKE_PROPAGATION_SECONDS" 5; then
+	printf 'staging validation completed successfully\n'
+	exit 0
+fi
 
-printf 'bootstrap kubeconfig still authenticated after revoke propagation wait\n' >&2
+if [[ "$AUTH_REJECTION_RESULT" == "authenticated" ]]; then
+	printf 'bootstrap kubeconfig still authenticated after revoke propagation wait\n' >&2
+else
+	printf 'bootstrap authentication did not return an expected rejection while administrative access remained healthy\n' >&2
+fi
 exit 1
