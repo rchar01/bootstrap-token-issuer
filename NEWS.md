@@ -4,9 +4,12 @@ This file gives a short, release-oriented view of what changed between versions.
 
 ## Unreleased
 
+## v0.3.0 - 2026-07-25
+
 - the pinned Linux amd64 toolbox now uses Go 1.26.5, Helm 4.2.3, GoReleaser 2.17.0, and matching Kubernetes 1.29 and 1.35 clients for development and release work
 - source and GoReleaser image builds now share one digest-pinned distroless runtime definition
 - runtime-backed release verification now covers the explicitly supported Kubernetes 1.29 and 1.35 lanes
+- Kind and staging release checks now preserve caller-managed clusters and require explicit revoke success plus healthy administrative access when confirming credential rejection
 
 ## v0.2.0 - 2026-07-18
 

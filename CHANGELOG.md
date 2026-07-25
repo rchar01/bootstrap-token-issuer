@@ -7,6 +7,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-07-25
+
 ### Changed
 
 - upgraded the digest-pinned Linux amd64 development and release toolbox to Go 1.26.5, Helm 4.2.3, GoReleaser 2.17.0, and matching Kubernetes 1.29 and 1.35 clients

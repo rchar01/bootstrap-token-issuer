@@ -86,10 +86,10 @@ Default published image repository:
 
 - `codeberg.org/rch/bootstrap-token-issuer`
 
-Codeberg releases use a `vX.Y.Z` Git tag and publish normalized `X.Y.Z` image and chart versions. For example, `v0.2.0` publishes:
+Codeberg releases use a `vX.Y.Z` Git tag and publish normalized `X.Y.Z` image and chart versions. For example, `v0.3.0` publishes:
 
-- image `codeberg.org/rch/bootstrap-token-issuer:0.2.0`
-- chart `oci://codeberg.org/rch/charts/bootstrap-token-issuer` version `0.2.0`
+- image `codeberg.org/rch/bootstrap-token-issuer:0.3.0`
+- chart `oci://codeberg.org/rch/charts/bootstrap-token-issuer` version `0.3.0`
 
 Standalone issuer binaries are not attached to Codeberg releases.
 
@@ -131,7 +131,7 @@ Install the published OCI chart:
 ```bash
 helm upgrade --install bastion-token-issuer \
   oci://codeberg.org/rch/charts/bootstrap-token-issuer \
-  --version 0.2.0 \
+  --version 0.3.0 \
   --namespace bastion-system \
   --create-namespace \
   --set bootstrap.apiServer=https://10.0.0.1:6443 \
