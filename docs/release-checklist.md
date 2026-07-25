@@ -30,13 +30,21 @@ DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container release-tools doctor
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container goreleaser check --config .goreleaser.yaml
 DEV_CONTAINER_SKIP_BUILD=1 ./scripts/in-container env VERSION=0.0.0-test release-tools snapshot
 make e2e-kind
-KUBECONFIG=/path/to/staging.kubeconfig \
-  KUBE_CONTEXT=staging \
-  STAGING_BOOTSTRAP_API_SERVER=https://staging-api.example.com:6443 \
-  DEV_CONTAINER_HOST_NETWORK=1 \
-  DEV_CONTAINER_SKIP_BUILD=1 \
-  ./scripts/in-container make staging-validate
 ```
+
+## External Staging Gate
+
+Blocked: the required `platform-config` maintenance workflow is not implemented.
+Do not tag or publish until its implementation commit is recorded and its result
+is validated against `staging-validation-result.schema.json`.
+
+Before tagging, provide the exact candidate source commit, image reference,
+immutable image digest, OCI revision label, chart version, and chart source
+commit to the `platform-config` Ansible workflow. That workflow owns the
+real-cluster deployment and must return a passing result conforming to
+`staging-validation-result.schema.json` as defined in `staging-validation.md`.
+Do not copy staging kubeconfigs, endpoints, CIDRs, or registry credentials into
+this repository.
 
 ## Release Artifacts
 
@@ -70,6 +78,9 @@ systemctl --user enable --now podman.socket
 RELEASE_TOKEN_FILE="$HOME/.config/codeberg/token" make shell
 ```
 
+Do not create the final tag until the external staging gate has passed for the
+same release-preparation commit and candidate image digest.
+
 Run `release-tools publish-tag vX.Y.Z` inside the development shell. The Codeberg token must be outside the repository and have `write:repository` and `write:package` permissions.
 
 Expected outcomes:
@@ -89,10 +100,12 @@ Expected outcomes:
 - kind-factory-backed smoke test reaches the issuer through the Kubernetes API server service proxy contract
 - kind-factory-backed smoke test authenticates with the returned bootstrap kubeconfig before revoke
 - kind-factory-backed smoke test confirms the returned bootstrap kubeconfig no longer authenticates after revoke
-- real staging validation passes against an installed non-production deployment before production rollout
+- redacted `platform-config` evidence confirms real staging validation passed for the exact candidate before tagging
 - generated `bootstrapKubeconfig` contains the exact configured bootstrap API server value
 - rendered manifests show the expected bastion service contract
 - published image and chart can be pulled without release credentials
+- final public image and chart digests are supplied to `platform-config`, which returns a second passing staging result before production rollout
+- a final-artifact failure rolls staging back and requires a patch release; the published tag is never moved
 
 ## Artifact Checks
 

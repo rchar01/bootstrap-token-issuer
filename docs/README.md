@@ -13,3 +13,5 @@ This directory contains the repository's operator, contract, and development doc
 - `release-checklist.md`: release criteria and verification commands required before publishing.
 - `runbook.md`: operational procedures for revoke flow, bootstrap API server changes, TTL changes, and readiness troubleshooting.
 - `security.md`: trust boundary, secret handling, kubeconfig sensitivity, logging rules, and Kubernetes security expectations.
+- `staging-validation.md`: platform-config handoff, real-cluster assertions, redaction rules, and required release evidence.
+- `staging-validation-result.schema.json`: machine-readable result contract for the external staging release gate.

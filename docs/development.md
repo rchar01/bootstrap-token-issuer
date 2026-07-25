@@ -153,7 +153,15 @@ The script builds the local issuer image, loads it through `kind-factory image l
 
 ## Real-Cluster Staging Validation
 
-Use `make staging-validate` against an already installed issuer in a non-production cluster before production rollout:
+Real-cluster execution belongs to a planned `platform-config` Ansible workflow
+because that repository owns staging deployment values, private inventory
+integration, and credential access. The workflow is not implemented yet. The
+complete handoff and evidence contract is documented in
+`staging-validation.md`.
+
+`make staging-validate` remains the reference validator for an already installed
+issuer. The platform workflow may invoke it from an exact application source
+commit:
 
 ```bash
 KUBECONFIG=/path/to/staging.kubeconfig \
@@ -168,9 +176,12 @@ The script validates:
 - Service endpoints are ready
 - the generated `bootstrapKubeconfig` embeds the expected API server URL
 - the returned bootstrap kubeconfig authenticates as `system:bootstrap:<tokenID>`
-- revocation deletes the bootstrap token Secret and authentication stops after propagation
+- the required bootstrap group is present
+- revoke returns valid JSON with `.revoked == true`
+- revocation deletes the bootstrap token Secret and returns an expected
+  authentication rejection while administrative authentication remains healthy
 
-The script creates and revokes one short-lived bootstrap token. It does not print full tokens or generated kubeconfigs.
+The script creates and revokes one short-lived bootstrap token. It does not print full tokens or generated kubeconfigs. Candidate provenance, running image digest, deployment rollback, and NetworkPolicy enforcement are platform workflow assertions rather than application-script assertions.
 
 Useful overrides:
 

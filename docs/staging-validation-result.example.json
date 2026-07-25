@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "v1",
+  "outcome": "pass",
+  "run": {
+    "id": "staging-v030-20260725T180000Z",
+    "workflowCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "startedAt": "2026-07-25T18:00:00Z",
+    "completedAt": "2026-07-25T18:04:00Z"
+  },
+  "candidate": {
+    "sourceCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "imageRef": "codeberg.org/rch/bootstrap-token-issuer:0.3.0-rc.2.aaaaaaaa",
+    "imageDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "imageRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "runtimeCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "chartVersion": "0.3.0",
+    "chartSourceCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cluster": {
+    "environmentLabel": "staging",
+    "kubernetesMinor": "1.35",
+    "namespace": "bastion-system"
+  },
+  "assertions": {
+    "kubernetes_minor_supported": "pass",
+    "source_checkout_exact": "pass",
+    "image_digest_resolved": "pass",
+    "image_revision_matches": "pass",
+    "runtime_commit_matches": "pass",
+    "chart_source_matches": "pass",
+    "deployment_available": "pass",
+    "running_image_matches": "pass",
+    "service_contract": "pass",
+    "service_endpoints_ready": "pass",
+    "network_policy_enabled": "pass",
+    "network_policy_present": "pass",
+    "network_policy_positive_path": "pass",
+    "network_policy_negative_path": "pass",
+    "health_proxy": "pass",
+    "ready_proxy": "pass",
+    "issue_contract": "pass",
+    "bootstrap_identity": "pass",
+    "bootstrap_group": "pass",
+    "token_secret_present": "pass",
+    "revoke_contract": "pass",
+    "token_secret_absent": "pass",
+    "credential_rejected": "pass",
+    "admin_auth_healthy": "pass",
+    "redaction_enforced": "pass"
+  },
+  "cleanup": {
+    "credentialCleanup": "pass",
+    "temporaryFilesRemoved": "pass"
+  },
+  "rollback": {
+    "mutationApplied": true,
+    "triggered": false,
+    "strategy": "not_required",
+    "result": "not_required",
+    "previousHelmRevision": 4,
+    "previousImageDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "rolloutHealthy": "not_run",
+    "runningImageMatchesTarget": "not_run",
+    "candidateResourcesAbsent": "not_run"
+  }
+}

@@ -57,7 +57,12 @@ The chart intentionally fails rendering when production-critical placeholder val
 
 ## Validate Staging Before Production
 
-Run:
+Implement and run the `platform-config` staging workflow described in
+`staging-validation.md`. The workflow is currently unavailable and blocks
+release publication. It will own the private kubeconfig, deployment values,
+candidate rollout, evidence collection, and rollback.
+
+The underlying application validator is:
 
 ```bash
 KUBECONFIG=/path/to/staging.kubeconfig \

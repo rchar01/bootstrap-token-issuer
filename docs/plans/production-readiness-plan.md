@@ -92,7 +92,7 @@ Make `bootstrap-token-issuer` production-ready for the narrow bastion service-pr
 - [x] Document `tokencleaner` or equivalent cleanup expectations.
 - [x] Document real production Helm values and placeholder guardrails.
 - [x] Document kind-factory coverage and when a real staging cluster is still needed.
-- [ ] Document the real-cluster staging validation flow without sensitive deployment details such as private hostnames, IP addresses, kubeconfigs, tokens, or registry access material.
+- [x] Document the real-cluster staging validation flow without sensitive deployment details such as private hostnames, IP addresses, kubeconfigs, tokens, or registry access material.
 - [ ] Document uninstall/rollback expectations for the Helm release and bootstrap CSR RBAC.
 
 ### Verification
@@ -115,6 +115,7 @@ Make `bootstrap-token-issuer` production-ready for the narrow bastion service-pr
 | 2026-05-27 | Verification completed. | `make fmt`, `make test`, `./hack/verify.sh`, `make build`, `make container-build`, `./hack/kind-e2e.sh`, and `git diff --check` passed. |
 | 2026-05-27 | Added real-cluster staging validation path. | `hack/staging-validate.sh`, `make staging-validate`, staging docs; `bash -n hack/staging-validate.sh`, `make help`, `./hack/verify.sh`, and `git diff --check` passed. |
 | 2026-07-07 | Real non-production Kubernetes validation passed for the service-proxy issuer path. | Built and pushed a dev image to a non-production registry, deployed the chart with Helm, verified service-proxy readiness, issue/revoke, bootstrap token group projection, and bastion user enrollment with an external CSR approver. |
+| 2026-07-25 | Documented the managed staging handoff contract. | `docs/staging-validation.md` defines platform-config ownership, candidate provenance, assertion IDs, redacted evidence, and required cleanup and rollback behavior without claiming that the external workflow is implemented. |
 
 ## Decision Log
 

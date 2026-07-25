@@ -166,16 +166,11 @@ The canonical development and release toolchain is baked into the Linux amd64 de
 
 See `docs/release-checklist.md` for snapshot and Codeberg publication commands.
 
-Validate an installed issuer against a real staging cluster before production rollout:
-
-```bash
-KUBECONFIG=/path/to/staging.kubeconfig \
-KUBE_CONTEXT=staging \
-STAGING_BOOTSTRAP_API_SERVER=https://staging-api.example.com:6443 \
-make staging-validate
-```
-
-The staging validation creates one short-lived bootstrap token through the bastion service proxy, verifies the returned kubeconfig authenticates with the required bootstrap group, revokes it, and waits for authentication to stop. It does not print returned kubeconfigs, full tokens, or raw token IDs.
+Real-cluster validation must be executed by the planned `platform-config`
+Ansible workflow, which will own staging deployment values and credentials. That
+workflow is not implemented yet, so release publication remains blocked. This
+repository provides the reference validator and required assertions in
+`docs/staging-validation.md`.
 
 If `go test` needs a repo-local temp dir:
 

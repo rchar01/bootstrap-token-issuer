@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codeberg.org/rch/bootstrap-token-issuer/raw/branch/main/docs/staging-validation-result.schema.json",
+  "title": "Bootstrap Token Issuer Staging Validation Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "outcome", "run", "candidate", "cluster", "assertions", "cleanup", "rollback"],
+  "properties": {
+    "schemaVersion": {"const": "v1"},
+    "outcome": {"enum": ["pass", "fail"]},
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "workflowCommit", "startedAt", "completedAt"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+        "workflowCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "startedAt": {"type": "string", "format": "date-time"},
+        "completedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceCommit", "imageRef", "imageDigest", "imageRevision", "runtimeCommit", "chartVersion", "chartSourceCommit"],
+      "properties": {
+        "sourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "imageRef": {"type": "string", "pattern": "^codeberg\\.org/rch/bootstrap-token-issuer:0\\.3\\.0(?:-rc\\.[0-9]+\\.[0-9a-f]{7,40})?$"},
+        "imageDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "imageRevision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "runtimeCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "chartVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"},
+        "chartSourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    },
+    "cluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environmentLabel", "kubernetesMinor", "namespace"],
+      "properties": {
+        "environmentLabel": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+        "kubernetesMinor": {"enum": ["1.29", "1.35"]},
+        "namespace": {"const": "bastion-system"}
+      }
+    },
+    "assertions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kubernetes_minor_supported", "source_checkout_exact", "image_digest_resolved",
+        "image_revision_matches", "runtime_commit_matches", "chart_source_matches",
+        "deployment_available", "running_image_matches", "service_contract",
+        "service_endpoints_ready", "network_policy_enabled", "network_policy_present",
+        "network_policy_positive_path", "network_policy_negative_path", "health_proxy",
+        "ready_proxy", "issue_contract", "bootstrap_identity", "bootstrap_group",
+        "token_secret_present", "revoke_contract", "token_secret_absent",
+        "credential_rejected", "admin_auth_healthy", "redaction_enforced"
+      ],
+      "properties": {
+        "kubernetes_minor_supported": {"$ref": "#/$defs/status"},
+        "source_checkout_exact": {"$ref": "#/$defs/status"},
+        "image_digest_resolved": {"$ref": "#/$defs/status"},
+        "image_revision_matches": {"$ref": "#/$defs/status"},
+        "runtime_commit_matches": {"$ref": "#/$defs/status"},
+        "chart_source_matches": {"$ref": "#/$defs/status"},
+        "deployment_available": {"$ref": "#/$defs/status"},
+        "running_image_matches": {"$ref": "#/$defs/status"},
+        "service_contract": {"$ref": "#/$defs/status"},
+        "service_endpoints_ready": {"$ref": "#/$defs/status"},
+        "network_policy_enabled": {"$ref": "#/$defs/status"},
+        "network_policy_present": {"$ref": "#/$defs/status"},
+        "network_policy_positive_path": {"$ref": "#/$defs/status"},
+        "network_policy_negative_path": {"$ref": "#/$defs/status"},
+        "health_proxy": {"$ref": "#/$defs/status"},
+        "ready_proxy": {"$ref": "#/$defs/status"},
+        "issue_contract": {"$ref": "#/$defs/status"},
+        "bootstrap_identity": {"$ref": "#/$defs/status"},
+        "bootstrap_group": {"$ref": "#/$defs/status"},
+        "token_secret_present": {"$ref": "#/$defs/status"},
+        "revoke_contract": {"$ref": "#/$defs/status"},
+        "token_secret_absent": {"$ref": "#/$defs/status"},
+        "credential_rejected": {"$ref": "#/$defs/status"},
+        "admin_auth_healthy": {"$ref": "#/$defs/status"},
+        "redaction_enforced": {"$ref": "#/$defs/status"}
+      }
+    },
+    "cleanup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["credentialCleanup", "temporaryFilesRemoved"],
+      "properties": {
+        "credentialCleanup": {"$ref": "#/$defs/status"},
+        "temporaryFilesRemoved": {"$ref": "#/$defs/status"}
+      }
+    },
+    "rollback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mutationApplied", "triggered", "strategy", "result", "previousHelmRevision", "previousImageDigest", "rolloutHealthy", "runningImageMatchesTarget", "candidateResourcesAbsent"],
+      "properties": {
+        "mutationApplied": {"type": "boolean"},
+        "triggered": {"type": "boolean"},
+        "strategy": {"enum": ["not_required", "helm_rollback", "uninstall_candidate"]},
+        "result": {"enum": ["not_required", "pass", "fail"]},
+        "previousHelmRevision": {"type": ["integer", "null"], "minimum": 1},
+        "previousImageDigest": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+        "rolloutHealthy": {"$ref": "#/$defs/status"},
+        "runningImageMatchesTarget": {"$ref": "#/$defs/status"},
+        "candidateResourcesAbsent": {"$ref": "#/$defs/status"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"outcome": {"const": "pass"}}},
+      "then": {
+        "properties": {
+          "assertions": {
+            "properties": {
+              "kubernetes_minor_supported": {"const": "pass"},
+              "source_checkout_exact": {"const": "pass"},
+              "image_digest_resolved": {"const": "pass"},
+              "image_revision_matches": {"const": "pass"},
+              "runtime_commit_matches": {"const": "pass"},
+              "chart_source_matches": {"const": "pass"},
+              "deployment_available": {"const": "pass"},
+              "running_image_matches": {"const": "pass"},
+              "service_contract": {"const": "pass"},
+              "service_endpoints_ready": {"const": "pass"},
+              "network_policy_enabled": {"const": "pass"},
+              "network_policy_present": {"const": "pass"},
+              "network_policy_positive_path": {"const": "pass"},
+              "network_policy_negative_path": {"const": "pass"},
+              "health_proxy": {"const": "pass"},
+              "ready_proxy": {"const": "pass"},
+              "issue_contract": {"const": "pass"},
+              "bootstrap_identity": {"const": "pass"},
+              "bootstrap_group": {"const": "pass"},
+              "token_secret_present": {"const": "pass"},
+              "revoke_contract": {"const": "pass"},
+              "token_secret_absent": {"const": "pass"},
+              "credential_rejected": {"const": "pass"},
+              "admin_auth_healthy": {"const": "pass"},
+              "redaction_enforced": {"const": "pass"}
+            }
+          },
+          "cleanup": {
+            "properties": {
+              "credentialCleanup": {"const": "pass"},
+              "temporaryFilesRemoved": {"const": "pass"}
+            }
+          },
+          "rollback": {
+            "properties": {
+              "mutationApplied": {"const": true},
+              "triggered": {"const": false},
+              "strategy": {"const": "not_required"},
+              "result": {"const": "not_required"},
+              "rolloutHealthy": {"const": "not_run"},
+              "runningImageMatchesTarget": {"const": "not_run"},
+              "candidateResourcesAbsent": {"const": "not_run"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"rollback": {"properties": {"mutationApplied": {"const": false}}}}},
+      "then": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "triggered": {"const": false},
+              "strategy": {"const": "not_required"},
+              "result": {"const": "not_required"},
+              "rolloutHealthy": {"const": "not_run"},
+              "runningImageMatchesTarget": {"const": "not_run"},
+              "candidateResourcesAbsent": {"const": "not_run"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"rollback": {"properties": {"previousHelmRevision": {"const": null}}}}},
+      "then": {"properties": {"rollback": {"properties": {"previousImageDigest": {"const": null}}}}}
+    },
+    {
+      "if": {"properties": {"rollback": {"properties": {"previousImageDigest": {"const": null}}}}},
+      "then": {"properties": {"rollback": {"properties": {"previousHelmRevision": {"const": null}}}}}
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {"const": "fail"},
+          "rollback": {"properties": {"mutationApplied": {"const": true}}}
+        }
+      },
+      "then": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "triggered": {"const": true},
+              "strategy": {"enum": ["helm_rollback", "uninstall_candidate"]},
+              "result": {"enum": ["pass", "fail"]}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "strategy": {"const": "helm_rollback"},
+              "result": {"const": "fail"}
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rollback": {
+            "anyOf": [
+              {"properties": {"rolloutHealthy": {"enum": ["fail", "not_run"]}}},
+              {"properties": {"runningImageMatchesTarget": {"enum": ["fail", "not_run"]}}}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"rollback": {"properties": {"strategy": {"const": "helm_rollback"}}}}},
+      "then": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "mutationApplied": {"const": true},
+              "triggered": {"const": true},
+              "previousHelmRevision": {"type": "integer", "minimum": 1},
+              "previousImageDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+              "candidateResourcesAbsent": {"const": "not_run"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "strategy": {"const": "helm_rollback"},
+              "result": {"const": "pass"}
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "rolloutHealthy": {"const": "pass"},
+              "runningImageMatchesTarget": {"const": "pass"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"rollback": {"properties": {"strategy": {"const": "uninstall_candidate"}}}}},
+      "then": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "mutationApplied": {"const": true},
+              "triggered": {"const": true},
+              "previousHelmRevision": {"const": null},
+              "previousImageDigest": {"const": null},
+              "rolloutHealthy": {"const": "not_run"},
+              "runningImageMatchesTarget": {"const": "not_run"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "strategy": {"const": "uninstall_candidate"},
+              "result": {"const": "pass"}
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "candidateResourcesAbsent": {"const": "pass"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "strategy": {"const": "uninstall_candidate"},
+              "result": {"const": "fail"}
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rollback": {
+            "properties": {
+              "candidateResourcesAbsent": {"enum": ["fail", "not_run"]}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "status": {"enum": ["pass", "fail", "not_run"]}
+  }
+}

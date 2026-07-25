@@ -65,7 +65,9 @@ Expected proxied paths:
 - `/api/v1/namespaces/bastion-system/services/bastion-token-issuer:http/proxy/v1/bootstrap-token/issue`
 - `/api/v1/namespaces/bastion-system/services/bastion-token-issuer:http/proxy/v1/bootstrap-token/revoke`
 
-Use `make staging-validate` with a staging kubeconfig to verify these paths against a real cluster before production rollout.
+The required but not-yet-implemented `platform-config` Ansible workflow will
+verify these paths against a real cluster before production rollout. See
+`staging-validation.md` for the assertions and redacted evidence contract.
 
 ## Probes
 
@@ -113,7 +115,10 @@ Audit events record action, user, result, error reason, and `token_id_redacted=t
 
 ## Staging Validation
 
-Run staging validation against an installed non-production deployment:
+`platform-config` owns real-cluster deployment and must implement staging
+validation against an installed non-production deployment. Until that workflow
+exists, release publication is blocked. For reference, the underlying validator
+is invoked as follows from the exact application source commit:
 
 ```bash
 KUBECONFIG=/path/to/staging.kubeconfig \
@@ -122,4 +127,4 @@ STAGING_BOOTSTRAP_API_SERVER=https://staging-api.example.com:6443 \
 make staging-validate
 ```
 
-This creates one short-lived bootstrap token, verifies the returned kubeconfig authenticates with `system:bootstrappers:platform-users`, revokes the token, and waits for authentication to stop. Do not run this against production as a routine check unless issuing a temporary bootstrap token is approved for that environment.
+This creates one short-lived bootstrap token, verifies the returned kubeconfig authenticates with `system:bootstrappers:platform-users`, revokes the token, and waits for authentication to stop. The Ansible workflow must follow the redaction, digest verification, evidence, cleanup, and rollback requirements in `staging-validation.md`. Do not run this against production as a routine check unless issuing a temporary bootstrap token is approved for that environment.
