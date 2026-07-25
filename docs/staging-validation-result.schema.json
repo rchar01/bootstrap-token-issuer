@@ -22,13 +22,15 @@
     "candidate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sourceCommit", "imageRef", "imageDigest", "imageRevision", "runtimeCommit", "chartVersion", "chartSourceCommit"],
+      "required": ["sourceCommit", "imageRef", "imageDigest", "imageRevision", "runtimeCommit", "chartRef", "chartDigest", "chartVersion", "chartSourceCommit"],
       "properties": {
         "sourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "imageRef": {"type": "string", "pattern": "^codeberg\\.org/rch/bootstrap-token-issuer:0\\.3\\.0(?:-rc\\.[0-9]+\\.[0-9a-f]{7,40})?$"},
+        "imageRef": {"const": "codeberg.org/rch/bootstrap-token-issuer:0.3.0"},
         "imageDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
         "imageRevision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
         "runtimeCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "chartRef": {"const": "codeberg.org/rch/charts/bootstrap-token-issuer:0.3.0"},
+        "chartDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
         "chartVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"},
         "chartSourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
       }
@@ -48,7 +50,7 @@
       "additionalProperties": false,
       "required": [
         "kubernetes_minor_supported", "source_checkout_exact", "image_digest_resolved",
-        "image_revision_matches", "runtime_commit_matches", "chart_source_matches",
+        "image_revision_matches", "runtime_commit_matches", "chart_digest_resolved", "chart_source_matches",
         "deployment_available", "running_image_matches", "service_contract",
         "service_endpoints_ready", "network_policy_enabled", "network_policy_present",
         "network_policy_positive_path", "network_policy_negative_path", "health_proxy",
@@ -62,6 +64,7 @@
         "image_digest_resolved": {"$ref": "#/$defs/status"},
         "image_revision_matches": {"$ref": "#/$defs/status"},
         "runtime_commit_matches": {"$ref": "#/$defs/status"},
+        "chart_digest_resolved": {"$ref": "#/$defs/status"},
         "chart_source_matches": {"$ref": "#/$defs/status"},
         "deployment_available": {"$ref": "#/$defs/status"},
         "running_image_matches": {"$ref": "#/$defs/status"},
@@ -122,6 +125,7 @@
               "image_digest_resolved": {"const": "pass"},
               "image_revision_matches": {"const": "pass"},
               "runtime_commit_matches": {"const": "pass"},
+              "chart_digest_resolved": {"const": "pass"},
               "chart_source_matches": {"const": "pass"},
               "deployment_available": {"const": "pass"},
               "running_image_matches": {"const": "pass"},

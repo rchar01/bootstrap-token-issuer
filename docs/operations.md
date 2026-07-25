@@ -117,8 +117,9 @@ Audit events record action, user, result, error reason, and `token_id_redacted=t
 
 `platform-config` owns real-cluster deployment and must implement staging
 validation against an installed non-production deployment. Until that workflow
-exists, release publication is blocked. For reference, the underlying validator
-is invoked as follows from the exact application source commit:
+exists and passes against the public artifacts, production rollout is blocked.
+For reference, the underlying validator is invoked as follows from the exact
+application source commit:
 
 ```bash
 KUBECONFIG=/path/to/staging.kubeconfig \

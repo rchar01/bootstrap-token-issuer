@@ -155,8 +155,8 @@ The script builds the local issuer image, loads it through `kind-factory image l
 
 Real-cluster execution belongs to a planned `platform-config` Ansible workflow
 because that repository owns staging deployment values, private inventory
-integration, and credential access. The workflow is not implemented yet. The
-complete handoff and evidence contract is documented in
+integration, and credential access. The workflow is not implemented yet, so
+production rollout remains blocked after publication. The complete handoff and evidence contract is documented in
 `staging-validation.md`.
 
 `make staging-validate` remains the reference validator for an already installed

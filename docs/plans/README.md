@@ -8,4 +8,4 @@ The plans should describe status, open decisions, and verification gaps without 
 - `implementation-plan.md`: broader implementation follow-up work toward production readiness.
 - `production-readiness-plan.md`: production readiness, staging validation, and release-hardening checklist.
 - `toolchain-container-modernization-plan.md`: pinned toolbox, shared runtime packaging, and Kubernetes compatibility matrix work.
-- `v0.3.0-release-plan.md`: pre-publish staging, release metadata, publication, and final artifact verification.
+- `v0.3.0-release-plan.md`: local release verification, publication, post-publication staging, and final artifact verification.

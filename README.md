@@ -168,7 +168,7 @@ See `docs/release-checklist.md` for snapshot and Codeberg publication commands.
 
 Real-cluster validation must be executed by the planned `platform-config`
 Ansible workflow, which will own staging deployment values and credentials. That
-workflow is not implemented yet, so release publication remains blocked. This
+workflow is not implemented yet, so production rollout remains blocked. This
 repository provides the reference validator and required assertions in
 `docs/staging-validation.md`.
 

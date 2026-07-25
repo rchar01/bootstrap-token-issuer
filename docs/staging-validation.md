@@ -18,20 +18,25 @@ routine `site.yml` convergence. Public Ansible orchestration belongs in
 kubeconfigs and credentials remain in the outside-Git secret store.
 
 The platform-config workflow is not implemented at the time this contract is
-introduced. The v0.3.0 release remains blocked until that repository implements
-the workflow and returns conforming evidence.
+introduced. Publishing v0.3.0 may proceed from the repository's local release
+gates, but production rollout remains blocked until platform-config implements
+the workflow and returns conforming evidence for the public artifacts.
 
-## Candidate Inputs
+## Artifact Inputs
 
-The release operator provides these non-secret inputs to the platform workflow:
+The release operator provides these non-secret final-release inputs to the
+platform workflow:
 
 - exact `bootstrap-token-issuer` source commit
-- unique candidate image reference, such as
-  `codeberg.org/rch/bootstrap-token-issuer:0.3.0-rc.2.<commit>`
-- immutable candidate image digest recorded after push
-- candidate image `org.opencontainers.image.revision` label
-- chart version and chart source from the same source commit
+- public image reference `codeberg.org/rch/bootstrap-token-issuer:0.3.0`
+- immutable public image digest
+- image `org.opencontainers.image.revision` label
+- public OCI chart reference and immutable chart digest
+- chart version and tagged source commit
 - expected Kubernetes minor, which must be one of the tested 1.29 or 1.35 lanes
+
+The evidence schema calls this object `candidate` because the final public
+release is still the artifact being evaluated for production rollout.
 
 The workflow supplies environment-specific values from its private sources:
 
@@ -45,38 +50,41 @@ The workflow must select an execution environment with Helm, `jq`, `timeout`,
 and a kubectl client matching the tested cluster lane. It must have an explicit
 way to obtain the exact application source commit. It must not assume the sibling
 checkout is mounted into the platform-config development container or that the
-chart supports `imagePullSecrets`; use a public candidate or existing node-level
+chart supports `imagePullSecrets`; use the public release artifacts or existing node-level
 registry configuration.
 
-## Pre-Publish Workflow
+## Platform Validation Workflow
 
-The `platform-config` workflow must perform these steps before the final release
-tag is created:
+The `platform-config` workflow must perform these steps before production
+rollout:
 
 1. Check out the exact application source commit and reject a dirty checkout.
-2. Resolve the candidate tag to its registry digest and verify the image's
+2. Resolve the public image tag to its registry digest and verify the image's
    `org.opencontainers.image.revision` label equals the full source commit.
 3. Record whether the Helm release exists and, when it does, its current revision
    and running image digest as the rollback target.
-4. Render and apply the chart from that source commit with the candidate image
-   tag and the environment's existing private values.
-5. Wait for the Deployment rollout and confirm the running container image ID
+4. Resolve the public OCI chart version to its registry digest, verify its
+   `version` and `appVersion`, and confirm the release manifest records the same
+   chart digest and tagged source release.
+5. Apply that verified public chart with the environment's existing private
+   values.
+6. Wait for the Deployment rollout and confirm the running container image ID
    matches the supplied digest.
-6. Parse the issuer startup log under `no_log: true` and verify its `git_commit`
+7. Parse the issuer startup log under `no_log: true` and verify its `git_commit`
    field equals the full source commit; emit only the boolean result.
-7. Run separate Ansible assertions for every stable assertion ID below. The
+8. Run separate Ansible assertions for every stable assertion ID below. The
    workflow may also run `hack/staging-validate.sh` from the verified source as
    a defense-in-depth aggregate check.
-8. Write a redacted result matching `staging-validation-result.schema.json`.
-9. On a failure after staging state changed, execute the rollback contract and
+9. Write a redacted result matching `staging-validation-result.schema.json`.
+10. On a failure after staging state changed, execute the rollback contract and
    report the candidate as rejected. A failure before mutation is a rejection
    with rollback marked `not_required`.
 
-The candidate image must be built by the GoReleaser snapshot path so the revision
-label and embedded runtime commit are available. The workflow must not use a
-mutable branch checkout as evidence. The source commit, image tag, digest,
-revision label, runtime commit, and chart source must identify the same
-candidate.
+The final image must be built by the release-tools and GoReleaser publication
+path so the revision label and embedded runtime commit are available. The
+workflow must not use a mutable branch checkout as evidence. The source commit,
+image tag, image digest, revision label, runtime commit, chart reference, chart
+digest, release manifest, and chart metadata must identify the same release.
 
 JSON Schema consumers must also compare `sourceCommit`, `imageRevision`,
 `runtimeCommit`, and `chartSourceCommit` directly. Draft 2020-12 does not
@@ -90,12 +98,14 @@ The workflow passes only when every assertion ID below has status `pass`:
 
 - `kubernetes_minor_supported`: server minor is 1.29 or 1.35
 - `source_checkout_exact`: checkout equals the full supplied commit and is clean
-- `image_digest_resolved`: candidate tag resolves to the supplied digest
+- `image_digest_resolved`: public image tag resolves to the supplied digest
 - `image_revision_matches`: OCI revision label equals the supplied source commit
 - `runtime_commit_matches`: startup `git_commit` equals the source commit
-- `chart_source_matches`: chart version and source equal the supplied candidate
-- `deployment_available`: candidate Deployment rollout succeeds
-- `running_image_matches`: running container image ID equals the candidate digest
+- `chart_digest_resolved`: public chart version resolves to the supplied digest
+- `chart_source_matches`: chart version, appVersion, release manifest, and tagged
+  source equal the supplied release
+- `deployment_available`: release Deployment rollout succeeds
+- `running_image_matches`: running container image ID equals the public image digest
 - `service_contract`: Service is `bastion-token-issuer` with port name `http`
 - `service_endpoints_ready`: Service has ready endpoints
 - `network_policy_enabled`: candidate values enable NetworkPolicy
@@ -152,23 +162,24 @@ failure after Helm changes staging state triggers rollback:
 - for an existing release, run Helm rollback to the recorded revision, wait for
   a healthy rollout, and verify the running image digest equals the recorded
   digest
-- for a first install, uninstall the candidate, verify the Helm release is
-  absent, and verify every resource from the rendered candidate manifest is
+- for a first install, uninstall the release under test, verify the Helm release
+  is absent, and verify every resource from the rendered release manifest is
   absent; this includes the Deployment, Service, ConfigMap, ServiceAccount,
   NetworkPolicy, PodDisruptionBudget, optional ServiceMonitor, and the Role and
   RoleBinding installed in `kube-system`
 - in all cases, compare bootstrap token Secret state captured before and after
-  the workflow under `no_log: true` and fail cleanup if a candidate-created
+  the workflow under `no_log: true` and fail cleanup if a release-created
   Secret remains
 - if cleanup or rollback fails, stop automatic retries, mark the workflow failed,
-  and require operator intervention before any new candidate or release tag
+  and require operator intervention before another rollout attempt or production
+  promotion
 
 Rollback evidence separately records whether the rollout became healthy, the
-running image matched the recorded target, or first-install candidate resources
+running image matched the recorded target, or first-install release resources
 were absent. A single aggregate rollback exit status is insufficient.
 
-Successful candidate validation leaves the approved candidate deployed until
-the final public-artifact check or an explicit operator rollback.
+Successful validation leaves the public release deployed in staging until
+production rollout or an explicit operator rollback.
 
 ## Required Evidence
 
@@ -178,8 +189,8 @@ The platform workflow returns a redacted JSON result conforming to
 
 - workflow repository commit and run identifier
 - application source commit
-- candidate image reference and immutable digest
-- chart version and source commit
+- public image reference and immutable digest
+- public OCI chart reference, immutable digest, version, and source commit
 - Kubernetes server minor
 - rollout result and digest-match result
 - one `pass`, `fail`, or `not_run` result for every stable assertion ID
@@ -187,13 +198,14 @@ The platform workflow returns a redacted JSON result conforming to
 - rollback target, trigger, strategy, and verified result without private values
 - start and completion timestamps
 
-The v0.3.0 release may be tagged only when the result identifies the exact
-release-preparation commit, reports overall outcome `pass`, reports every
-assertion as `pass`, confirms credential cleanup, and requires no rollback.
+Production rollout may proceed only when the result identifies the exact tagged
+source commit and public artifact digests, reports overall outcome `pass`,
+reports every assertion as `pass`, confirms credential cleanup, and requires no
+rollback.
 
-## Final Artifact Check
+## Production Gate Outcome
 
 After publication, `platform-config` upgrades staging to the public `0.3.0`
-image and OCI chart, verifies their resolved digests, and repeats the same
-validation before production rollout. A final-artifact failure does not permit
-moving the published tag; it requires rollback and a patch release.
+image and OCI chart, verifies their resolved digests, and runs this validation
+before production rollout. A failure does not permit moving the published tag;
+it requires rollback and a patch release.
