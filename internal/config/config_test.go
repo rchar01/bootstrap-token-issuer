@@ -16,6 +16,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.BindAddr != defaultBindAddr {
 		t.Fatalf("BindAddr = %q, want %q", cfg.BindAddr, defaultBindAddr)
 	}
+	if cfg.MetricsBindAddr != defaultMetricsBindAddr {
+		t.Fatalf("MetricsBindAddr = %q, want %q", cfg.MetricsBindAddr, defaultMetricsBindAddr)
+	}
 	if cfg.BootstrapClusterName != defaultClusterName {
 		t.Fatalf("BootstrapClusterName = %q, want %q", cfg.BootstrapClusterName, defaultClusterName)
 	}
@@ -46,6 +49,7 @@ func TestLoadRejectsInvalidInteger(t *testing.T) {
 func TestValidateRejectsMissingBootstrapAPIServer(t *testing.T) {
 	cfg := Config{
 		BindAddr:             defaultBindAddr,
+		MetricsBindAddr:      defaultMetricsBindAddr,
 		Namespace:            defaultNamespace,
 		MinTTLSeconds:        defaultMinTTLSeconds,
 		DefaultTTLSeconds:    defaultTTLSeconds,
@@ -88,6 +92,7 @@ func TestValidateRejectsUnsafeBootstrapAPIServer(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := Config{
 				BindAddr:             defaultBindAddr,
+				MetricsBindAddr:      defaultMetricsBindAddr,
 				Namespace:            defaultNamespace,
 				MinTTLSeconds:        defaultMinTTLSeconds,
 				DefaultTTLSeconds:    defaultTTLSeconds,
@@ -113,6 +118,7 @@ func TestValidateRejectsUnsafeBootstrapAPIServer(t *testing.T) {
 func TestValidateRejectsInvalidTTLOrdering(t *testing.T) {
 	cfg := Config{
 		BindAddr:             defaultBindAddr,
+		MetricsBindAddr:      defaultMetricsBindAddr,
 		Namespace:            defaultNamespace,
 		MinTTLSeconds:        600,
 		DefaultTTLSeconds:    60,
@@ -127,5 +133,53 @@ func TestValidateRejectsInvalidTTLOrdering(t *testing.T) {
 	err := cfg.Validate()
 	if err == nil {
 		t.Fatal("Validate() error = nil, want error")
+	}
+}
+
+func TestValidateRejectsOverlappingListenerAddresses(t *testing.T) {
+	tests := []struct {
+		name        string
+		apiAddress  string
+		metricsAddr string
+	}{
+		{name: "identical", apiAddress: ":8080", metricsAddr: ":8080"},
+		{name: "wildcard aliases", apiAddress: "0.0.0.0:8080", metricsAddr: ":8080"},
+		{name: "ipv6 wildcard", apiAddress: "[::]:8080", metricsAddr: "127.0.0.1:8080"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validConfig()
+			cfg.BindAddr = tt.apiAddress
+			cfg.MetricsBindAddr = tt.metricsAddr
+			if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "distinct") {
+				t.Fatalf("Validate() error = %v, want distinct listener error", err)
+			}
+		})
+	}
+}
+
+func TestValidateAllowsSameAddressWhenMetricsDisabled(t *testing.T) {
+	cfg := validConfig()
+	cfg.MetricsEnabled = false
+	cfg.MetricsBindAddr = cfg.BindAddr
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
+
+func validConfig() Config {
+	return Config{
+		BindAddr:             defaultBindAddr,
+		MetricsBindAddr:      defaultMetricsBindAddr,
+		Namespace:            defaultNamespace,
+		MinTTLSeconds:        defaultMinTTLSeconds,
+		DefaultTTLSeconds:    defaultTTLSeconds,
+		MaxTTLSeconds:        defaultMaxTTLSeconds,
+		MetricsEnabled:       true,
+		AuditLogEnabled:      true,
+		BootstrapAPIServer:   "https://10.0.0.1:6443",
+		BootstrapClusterName: defaultClusterName,
+		BootstrapCAFile:      defaultBootstrapCAFile,
 	}
 }

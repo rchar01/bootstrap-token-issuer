@@ -126,6 +126,8 @@ The chart should expose only values that matter to this deployment model, such a
 
 The chart should document that `networkPolicy.apiServerCIDRs` must be set to the actual Kubernetes API server destination CIDR ranges for the target environment, and that `networkPolicy.apiServerProxyCIDRs` must be set to the API-server or control-plane source CIDR ranges used for service proxy ingress.
 
+During Phase 1, `serviceMonitor.enabled` must remain `false`. The application metrics listener is separate, but the chart intentionally rejects enabling the ServiceMonitor until Phase 2 provides a dedicated metrics Service.
+
 It should not expose values for removed contracts like:
 
 - `auth.mode`

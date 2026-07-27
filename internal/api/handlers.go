@@ -11,7 +11,7 @@ import (
 )
 
 type TokenIssuer interface {
-	IssueToken(ctx context.Context, req IssueBootstrapTokenRequest) (IssueBootstrapTokenResponse, error)
+	IssueToken(ctx context.Context, req IssueBootstrapTokenRequest) ([]byte, error)
 	RevokeToken(ctx context.Context, req RevokeBootstrapTokenRequest) (RevokeBootstrapTokenResponse, error)
 }
 
@@ -40,16 +40,22 @@ func (h Handlers) IssueBootstrapToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp, err := h.Issuer.IssueToken(r.Context(), req)
+	preparedResponse, err := h.Issuer.IssueToken(r.Context(), req)
 	if err != nil {
-		h.auditEvent(r, audit.Event{Action: "issue", User: req.User, Result: "error", ErrorReason: err.Error()})
+		result := "error"
+		tokenIDRedacted := false
+		if hasServiceErrorCode(err, issuer.ErrorCodeCreateUncertain) {
+			result = "uncertain"
+			tokenIDRedacted = true
+		}
+		h.auditEvent(r, audit.Event{Action: "issue", TokenIDRedacted: tokenIDRedacted, User: req.User, Result: result, ErrorReason: err.Error()})
 		status := mapServiceError(err)
 		WriteError(w, status, serviceErrorMessage(status, err))
 		return
 	}
 
 	h.auditEvent(r, audit.Event{Action: "issue", TokenIDRedacted: true, User: req.User, Result: "success"})
-	writeJSON(w, http.StatusCreated, resp)
+	writePreparedJSON(w, http.StatusCreated, preparedResponse)
 }
 
 func (h Handlers) RevokeBootstrapToken(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +107,12 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
+func writePreparedJSON(w http.ResponseWriter, status int, body []byte) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(append(body, '\n'))
+}
+
 func mapServiceError(err error) int {
 	if err == nil {
 		return http.StatusOK
@@ -116,7 +128,7 @@ func mapServiceError(err error) int {
 			return http.StatusForbidden
 		case issuer.ErrorCodeConflict:
 			return http.StatusConflict
-		case issuer.ErrorCodeUnavailable:
+		case issuer.ErrorCodeCreateUncertain, issuer.ErrorCodeUnavailable:
 			return http.StatusServiceUnavailable
 		default:
 			return http.StatusInternalServerError
@@ -126,6 +138,9 @@ func mapServiceError(err error) int {
 }
 
 func serviceErrorMessage(status int, err error) string {
+	if hasServiceErrorCode(err, issuer.ErrorCodeCreateUncertain) {
+		return "credential creation outcome uncertain"
+	}
 	switch status {
 	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusConflict:
 		return err.Error()
@@ -134,6 +149,11 @@ func serviceErrorMessage(status int, err error) string {
 	default:
 		return "internal error"
 	}
+}
+
+func hasServiceErrorCode(err error, code issuer.ErrorCode) bool {
+	var serviceErr *issuer.Error
+	return errors.As(err, &serviceErr) && serviceErr.Code == code
 }
 
 func (h Handlers) auditEvent(r *http.Request, event audit.Event) {

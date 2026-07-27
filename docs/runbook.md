@@ -78,8 +78,21 @@ If validation fails after revoke because the bootstrap kubeconfig still authenti
 If `/metrics` is missing:
 
 1. confirm `ISSUER_METRICS_ENABLED=true`
-2. confirm the Service routes to the expected port
-3. confirm any ServiceMonitor points at `/metrics`
+2. confirm `ISSUER_METRICS_BIND_ADDR` is distinct from `ISSUER_BIND_ADDR`
+3. confirm the caller routes to the metrics listener rather than the bastion API port
+4. confirm any ServiceMonitor points at `/metrics`
+
+Do not expose the bastion API listener to monitoring networks as a substitute for routing the separate metrics listener. `/metrics` intentionally returns `404` on the API listener, while health, readiness, issue, and revoke return `404` on the metrics listener.
+
+The application listener is implemented before the chart metrics-isolation phase. Until that separately reviewed chart work provides a metrics Service, leave the chart ServiceMonitor disabled.
+
+`serviceMonitor.enabled=true` intentionally fails chart rendering in Phase 1. Do not bypass the guard or point monitoring at `bastion-token-issuer:http`; Phase 2 must provide the separate metrics Service first.
+
+## Ambiguous Issue Delivery
+
+If a caller disconnects or reports an issue-response transport error, do not assume it received no credential and do not delete a Secret based only on that transport outcome. Response delivery may have started after the issue operation committed. Let the short TTL expire or revoke only when the exact token ID is available through the normal caller workflow; never log or paste the issue response while investigating.
+
+If issue returns `503` with `credential creation outcome uncertain`, Kubernetes may have committed the Secret even though the issuer did not receive the create response. Do not infer non-creation or attempt name-only cleanup. Correlate the redacted `result=uncertain` audit event by request ID and allow the undisclosed candidate to expire; a new issue request uses a new random candidate.
 
 ## Incident Notes
 

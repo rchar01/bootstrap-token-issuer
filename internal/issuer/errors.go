@@ -9,6 +9,7 @@ const (
 	ErrorCodeUnauthorized    ErrorCode = "unauthorized"
 	ErrorCodeForbidden       ErrorCode = "forbidden"
 	ErrorCodeConflict        ErrorCode = "conflict"
+	ErrorCodeCreateUncertain ErrorCode = "create_outcome_uncertain"
 	ErrorCodeUnavailable     ErrorCode = "unavailable"
 	ErrorCodeInternal        ErrorCode = "internal"
 )

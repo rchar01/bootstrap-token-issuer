@@ -55,6 +55,14 @@ Use request IDs and `token_id_redacted=true` audit markers for correlation. Raw 
 
 Client-facing internal errors are intentionally generic. Detailed backend reasons are kept in audit logs so operators can debug dependency failures without exposing Kubernetes internals to callers.
 
+## Credential Commit Boundary
+
+The issuer renders the kubeconfig and serializes the complete issue response before creating the Secret. Deterministic local response-construction failures therefore cannot orphan a valid credential. Secret creation commits the issue operation; the subsequent HTTP write has ambiguous delivery semantics and is never treated as proof that the client did not receive the credential.
+
+Conditional compensation, if required by a future deterministic post-create step, must use both the created Secret UID and resource version. A stale cleanup attempt must preserve a changed or replacement Secret, and cleanup failures must remain observable through sanitized errors. The current issue path performs no fallible local construction after create.
+
+Kubernetes create transport errors are not proof of non-creation. If the API response is lost, the issuer has neither a trustworthy UID/resource version nor permission to read the candidate Secret. It reports a redacted uncertain outcome and neither retries that token ID nor performs an unconditional delete. This can leave an undisclosed credential until TTL expiry, but avoids disclosing a collision or deleting another writer's replacement.
+
 ## Pod Hardening
 
 The deployment and chart use a restricted-style baseline:
@@ -75,6 +83,8 @@ The issuer runtime RBAC remains least privilege:
 - `delete`
 
 on `secrets` in `kube-system`.
+
+UID/resourceVersion preconditions are part of the existing Kubernetes Secret `delete` operation and do not require `get`, `list`, `watch`, `update`, or `patch` permission for the issuer identity.
 
 Readiness uses `SelfSubjectAccessReview` to verify that these Secret permissions are usable. This does not create or delete bootstrap token Secrets.
 

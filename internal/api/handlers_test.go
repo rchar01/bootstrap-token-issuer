@@ -23,8 +23,11 @@ type fakeTokenIssuer struct {
 	revokeErr  error
 }
 
-func (f fakeTokenIssuer) IssueToken(_ context.Context, _ IssueBootstrapTokenRequest) (IssueBootstrapTokenResponse, error) {
-	return f.issueResp, f.issueErr
+func (f fakeTokenIssuer) IssueToken(_ context.Context, _ IssueBootstrapTokenRequest) ([]byte, error) {
+	if f.issueErr != nil {
+		return nil, f.issueErr
+	}
+	return json.Marshal(f.issueResp)
 }
 
 func (f fakeTokenIssuer) RevokeToken(_ context.Context, _ RevokeBootstrapTokenRequest) (RevokeBootstrapTokenResponse, error) {
@@ -51,7 +54,7 @@ func TestIssueBootstrapTokenReturnsCreated(t *testing.T) {
 		t.Fatalf("decode response: %v", err)
 	}
 	if body.TokenID != tokenID {
-		t.Fatalf("TokenID = %q", body.TokenID)
+		t.Fatal("issue response returned an unexpected token ID")
 	}
 	if body.BootstrapKubeconfig == "" {
 		t.Fatal("BootstrapKubeconfig = empty")
@@ -72,10 +75,10 @@ func TestIssueBootstrapTokenAuditRedactsTokenID(t *testing.T) {
 
 	logLine := auditOutput.String()
 	if strings.Contains(logLine, tokenID) {
-		t.Fatalf("audit log contains raw token ID: %s", logLine)
+		t.Fatal("audit log contains raw token ID")
 	}
 	if !strings.Contains(logLine, "token_id_redacted") {
-		t.Fatalf("audit log missing token redaction marker: %s", logLine)
+		t.Fatal("audit log missing token redaction marker")
 	}
 }
 
@@ -137,6 +140,7 @@ func TestIssueBootstrapTokenMapsServiceErrors(t *testing.T) {
 	}{
 		{name: "conflict", err: issuer.NewError(issuer.ErrorCodeConflict, "collision"), status: http.StatusConflict, wantError: "collision"},
 		{name: "unavailable", err: issuer.NewError(issuer.ErrorCodeUnavailable, "store unavailable"), status: http.StatusServiceUnavailable, wantError: "dependency unavailable"},
+		{name: "create uncertain", err: issuer.NewError(issuer.ErrorCodeCreateUncertain, "bootstrap credential creation outcome uncertain"), status: http.StatusServiceUnavailable, wantError: "credential creation outcome uncertain"},
 		{name: "internal", err: issuer.NewError(issuer.ErrorCodeInternal, "boom"), status: http.StatusInternalServerError, wantError: "internal error"},
 	}
 
@@ -159,6 +163,23 @@ func TestIssueBootstrapTokenMapsServiceErrors(t *testing.T) {
 				t.Fatalf("error = %q, want %q", body.Error, tt.wantError)
 			}
 		})
+	}
+}
+
+func TestIssueBootstrapTokenRedactsWrappedCredentialError(t *testing.T) {
+	credential := "abcdef." + strings.Repeat("a", 16)
+	var auditOutput bytes.Buffer
+	h := Handlers{
+		Issuer:   fakeTokenIssuer{issueErr: issuer.WrapError(issuer.ErrorCodeInternal, "prepare issue response", errors.New(credential))},
+		AuditLog: audit.New(slog.New(slog.NewJSONHandler(&auditOutput, nil))),
+	}
+	req := httptest.NewRequest(http.MethodPost, "/v1/bootstrap-token/issue", strings.NewReader(`{"user":"alice","reason":"initial-enrollment","ttlSeconds":600}`))
+	res := httptest.NewRecorder()
+
+	h.IssueBootstrapToken(res, req)
+
+	if strings.Contains(res.Body.String(), credential) || strings.Contains(auditOutput.String(), credential) {
+		t.Fatal("credential leaked through issue error response or audit log")
 	}
 }
 
@@ -211,7 +232,7 @@ func TestReadyzReturnsServiceUnavailable(t *testing.T) {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusServiceUnavailable)
 	}
 	if strings.Contains(res.Body.String(), "rbac") || !strings.Contains(res.Body.String(), "not ready") {
-		t.Fatalf("body = %q, want sanitized readiness error", res.Body.String())
+		t.Fatal("readiness response did not contain the sanitized error")
 	}
 }
 

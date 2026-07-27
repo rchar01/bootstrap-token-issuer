@@ -37,6 +37,11 @@ if ! printf '%s' "$rendered_chart" | grep -Fq 'verbs: ["create", "delete"]'; the
 fi
 helm template bastion-token-issuer ./charts/bootstrap-token-issuer --namespace bastion-system -f "$values_common" -f "$values_test" --set serviceAccount.create=false --set serviceAccount.name=bastion-token-issuer --set rbac.create=false >/dev/null
 
+if helm template bastion-token-issuer ./charts/bootstrap-token-issuer --namespace bastion-system -f "$values_common" -f "$values_test" --set serviceMonitor.enabled=true >/dev/null 2>&1; then
+	printf 'chart render unexpectedly succeeded with serviceMonitor.enabled before Phase 2 metrics Service wiring\n' >&2
+	exit 1
+fi
+
 if helm template bastion-token-issuer ./charts/bootstrap-token-issuer --namespace bastion-system --set bootstrap.apiServer='' --set networkPolicy.apiServerCIDRs[0]=10.0.0.1/32 --set networkPolicy.apiServerProxyCIDRs[0]=10.0.0.2/32 >/dev/null 2>&1; then
 	printf 'chart render unexpectedly succeeded with empty bootstrap.apiServer\n' >&2
 	exit 1

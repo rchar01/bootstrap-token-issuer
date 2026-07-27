@@ -20,7 +20,7 @@ const (
 var errTokenIDCollision = errors.New("token id collision")
 
 type SecretStore interface {
-	CreateSecret(ctx context.Context, secret *corev1.Secret) error
+	CreateSecret(ctx context.Context, secret *corev1.Secret) (kube.SecretIdentity, error)
 	DeleteSecret(ctx context.Context, name string) (bool, error)
 }
 

@@ -25,7 +25,7 @@ func TestSecretStoreCreateDelete(t *testing.T) {
 	}
 
 	secret := kube.RenderBootstrapSecret("kube-system", token)
-	if err := store.CreateSecret(context.Background(), secret); err != nil {
+	if _, err := store.CreateSecret(context.Background(), secret); err != nil {
 		t.Fatalf("CreateSecret() error = %v", err)
 	}
 
@@ -42,7 +42,7 @@ func TestSecretStoreRejectsNilSecret(t *testing.T) {
 	client := fake.NewSimpleClientset(&corev1.Namespace{})
 	store := kube.NewSecretStore(client, "kube-system")
 
-	err := store.CreateSecret(context.Background(), nil)
+	_, err := store.CreateSecret(context.Background(), nil)
 	if err == nil {
 		t.Fatal("CreateSecret() error = nil, want error")
 	}

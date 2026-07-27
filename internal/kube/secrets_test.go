@@ -3,11 +3,16 @@ package kube
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	authorizationv1 "k8s.io/api/authorization/v1"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/fake"
 	ktesting "k8s.io/client-go/testing"
 )
@@ -29,7 +34,7 @@ func TestRenderBootstrapSecret(t *testing.T) {
 	secret := RenderBootstrapSecret("kube-system", token)
 
 	if secret.Name != "bootstrap-token-abcdef" {
-		t.Fatalf("secret.Name = %q", secret.Name)
+		t.Fatal("rendered Secret has an unexpected name")
 	}
 	if secret.Namespace != "kube-system" {
 		t.Fatalf("secret.Namespace = %q", secret.Namespace)
@@ -38,10 +43,10 @@ func TestRenderBootstrapSecret(t *testing.T) {
 		t.Fatalf("secret.Type = %q", secret.Type)
 	}
 	if secret.StringData["token-id"] != token.TokenID {
-		t.Fatalf("token-id = %q", secret.StringData["token-id"])
+		t.Fatal("rendered Secret has an unexpected token ID")
 	}
 	if secret.StringData["token-secret"] != token.TokenSecret {
-		t.Fatalf("token-secret = %q", secret.StringData["token-secret"])
+		t.Fatal("rendered Secret has an unexpected token secret")
 	}
 	if secret.StringData["auth-extra-groups"] != "system:bootstrappers:platform-users" {
 		t.Fatalf("auth-extra-groups = %q", secret.StringData["auth-extra-groups"])
@@ -54,6 +59,104 @@ func TestRenderBootstrapSecret(t *testing.T) {
 	}
 	if secret.Annotations["issuer.myorg.io/user"] != "alice" {
 		t.Fatalf("user annotation = %q", secret.Annotations["issuer.myorg.io/user"])
+	}
+}
+
+func TestSecretStoreReturnsCreatedIdentity(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	client.Fake.PrependReactor("create", "secrets", func(action ktesting.Action) (bool, runtime.Object, error) {
+		secret := action.(ktesting.CreateAction).GetObject().(*corev1.Secret).DeepCopy()
+		secret.UID = types.UID("created-uid")
+		secret.ResourceVersion = "7"
+		return true, secret, nil
+	})
+	store := NewSecretStore(client, "kube-system")
+
+	identity, err := store.CreateSecret(context.Background(), &corev1.Secret{})
+	if err != nil {
+		t.Fatalf("CreateSecret() error = %v", err)
+	}
+	if identity.UID != "created-uid" || identity.ResourceVersion != "7" {
+		t.Fatalf("CreateSecret() identity = %#v", identity)
+	}
+}
+
+func TestCreateSecretClassifiesTransportFailureAsUncertain(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	client.Fake.PrependReactor("create", "secrets", func(ktesting.Action) (bool, runtime.Object, error) {
+		return true, nil, context.DeadlineExceeded
+	})
+	store := NewSecretStore(client, "kube-system")
+
+	_, err := store.CreateSecret(context.Background(), &corev1.Secret{})
+	if !errors.Is(err, ErrSecretCreateOutcomeUncertain) {
+		t.Fatalf("CreateSecret() error = %v, want uncertain outcome", err)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("uncertain create error did not preserve its machine-inspectable cause")
+	}
+	if err.Error() != ErrSecretCreateOutcomeUncertain.Error() {
+		t.Fatal("uncertain create error exposed its underlying transport failure")
+	}
+}
+
+func TestCreateSecretKeepsExplicitAPIRejectionDefinitive(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	client.Fake.PrependReactor("create", "secrets", func(ktesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "secrets"}, "candidate", errors.New("denied"))
+	})
+	store := NewSecretStore(client, "kube-system")
+
+	_, err := store.CreateSecret(context.Background(), &corev1.Secret{})
+	if err == nil || !apierrors.IsForbidden(err) {
+		t.Fatal("CreateSecret() did not preserve a definitive API rejection")
+	}
+	if errors.Is(err, ErrSecretCreateOutcomeUncertain) {
+		t.Fatal("CreateSecret() classified a definitive API rejection as uncertain")
+	}
+}
+
+func TestDeleteSecretIfUnchangedUsesBothPreconditions(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	client.Fake.PrependReactor("delete", "secrets", func(action ktesting.Action) (bool, runtime.Object, error) {
+		options := action.(ktesting.DeleteAction).GetDeleteOptions()
+		if options.Preconditions == nil || options.Preconditions.UID == nil || *options.Preconditions.UID != "created-uid" {
+			t.Fatal("conditional delete missing UID precondition")
+		}
+		if options.Preconditions.ResourceVersion == nil || *options.Preconditions.ResourceVersion != "7" {
+			t.Fatal("conditional delete missing resourceVersion precondition")
+		}
+		return true, nil, nil
+	})
+	store := NewSecretStore(client, "kube-system")
+
+	if err := store.DeleteSecretIfUnchanged(context.Background(), "temporary-secret", SecretIdentity{UID: "created-uid", ResourceVersion: "7"}); err != nil {
+		t.Fatalf("DeleteSecretIfUnchanged() error = %v", err)
+	}
+}
+
+func TestDeleteSecretIfUnchangedRejectsMissingIdentity(t *testing.T) {
+	store := NewSecretStore(fake.NewSimpleClientset(), "kube-system")
+	if err := store.DeleteSecretIfUnchanged(context.Background(), "temporary-secret", SecretIdentity{}); err == nil {
+		t.Fatal("DeleteSecretIfUnchanged() error = nil, want error")
+	}
+}
+
+func TestDeleteSecretIfUnchangedReturnsCleanupFailure(t *testing.T) {
+	credential := "abcdef.aaaaaaaaaaaaaaaa"
+	cleanupErr := errors.New(credential)
+	client := fake.NewSimpleClientset()
+	client.Fake.PrependReactor("delete", "secrets", func(ktesting.Action) (bool, runtime.Object, error) {
+		return true, nil, cleanupErr
+	})
+	store := NewSecretStore(client, "kube-system")
+
+	err := store.DeleteSecretIfUnchanged(context.Background(), "temporary-secret", SecretIdentity{UID: "created-uid", ResourceVersion: "7"})
+	if !errors.Is(err, cleanupErr) {
+		t.Fatalf("DeleteSecretIfUnchanged() error = %v, want observable cleanup failure", err)
+	}
+	if strings.Contains(err.Error(), credential) {
+		t.Fatal("conditional cleanup error exposed credential material")
 	}
 }
 

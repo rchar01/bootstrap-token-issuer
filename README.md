@@ -21,7 +21,7 @@ This repository now implements only the bastion-facing contract.
 - `POST /v1/bootstrap-token/revoke`
 - `GET /healthz`
 - `GET /readyz`
-- `GET /metrics` when enabled
+- `GET /metrics` on the separate metrics listener when enabled
 
 Issue request:
 
@@ -66,11 +66,16 @@ Issued bootstrap tokens authenticate as `system:bootstrap:<tokenId>` and include
 Other important settings:
 
 - `ISSUER_BIND_ADDR`
+- `ISSUER_METRICS_BIND_ADDR` default: `:9090`
 - `ISSUER_NAMESPACE`
 - `ISSUER_MIN_TTL_SECONDS`
 - `ISSUER_DEFAULT_TTL_SECONDS`
 - `ISSUER_MAX_TTL_SECONDS`
 - `ISSUER_METRICS_ENABLED`
+
+The API listener defaults to `:8080` and never serves `/metrics`. The metrics listener serves only `/metrics`; disabling metrics prevents that listener from starting. Enabled API and metrics listeners must use distinct bind addresses.
+
+Phase 1 is not chart-compatible with `serviceMonitor.enabled=true`: the chart intentionally rejects that setting until Phase 2 provides the separate metrics Service and isolation policy. The fixed bastion API Service is not a metrics endpoint.
 
 ## Build Defaults
 

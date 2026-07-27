@@ -2,6 +2,7 @@ package config
 
 const (
 	defaultBindAddr        = ":8080"
+	defaultMetricsBindAddr = ":9090"
 	defaultNamespace       = "kube-system"
 	defaultMinTTLSeconds   = 60
 	defaultTTLSeconds      = 600

@@ -21,12 +21,27 @@ type Issuer struct {
 	GenerateString    func(int) (string, error)
 }
 
+type PrepareIssueResponse func(IssueResponse) ([]byte, error)
+
 func (i Issuer) Issue(ctx context.Context, req IssueRequest) (IssueResponse, error) {
+	resp, _, err := i.issue(ctx, req, nil)
+	return resp, err
+}
+
+func (i Issuer) IssuePrepared(ctx context.Context, req IssueRequest, prepare PrepareIssueResponse) ([]byte, error) {
+	if prepare == nil {
+		return nil, NewError(ErrorCodeInternal, "issue response preparer is required")
+	}
+	_, prepared, err := i.issue(ctx, req, prepare)
+	return prepared, err
+}
+
+func (i Issuer) issue(ctx context.Context, req IssueRequest, prepare PrepareIssueResponse) (IssueResponse, []byte, error) {
 	if err := i.validateCreateRequest(req); err != nil {
-		return IssueResponse{}, err
+		return IssueResponse{}, nil, err
 	}
 	if i.Store == nil {
-		return IssueResponse{}, NewError(ErrorCodeInternal, "secret store is required")
+		return IssueResponse{}, nil, NewError(ErrorCodeInternal, "secret store is required")
 	}
 
 	issuedAt := i.now().UTC()
@@ -35,11 +50,11 @@ func (i Issuer) Issue(ctx context.Context, req IssueRequest) (IssueResponse, err
 	for attempt := 0; attempt < maxGenerationAttempts; attempt++ {
 		tokenID, err := i.generateString(bootstrapTokenIDLength)
 		if err != nil {
-			return IssueResponse{}, err
+			return IssueResponse{}, nil, err
 		}
 		secretValue, err := i.generateString(bootstrapTokenSecretLength)
 		if err != nil {
-			return IssueResponse{}, err
+			return IssueResponse{}, nil, err
 		}
 
 		token := Token{
@@ -52,7 +67,25 @@ func (i Issuer) Issue(ctx context.Context, req IssueRequest) (IssueResponse, err
 			ExpiresAt: expiresAt,
 		}
 
-		if err := i.Store.CreateSecret(ctx, kube.RenderBootstrapSecret(i.namespace(), kube.RenderBootstrapSecretInput{
+		bootstrapKubeconfig, err := RenderBootstrapKubeconfig(i.BootstrapConfig, token.Full)
+		if err != nil {
+			return IssueResponse{}, nil, err
+		}
+
+		resp := IssueResponse{
+			TokenID:             token.ID,
+			ExpiresAt:           token.ExpiresAt,
+			BootstrapKubeconfig: bootstrapKubeconfig,
+		}
+		var prepared []byte
+		if prepare != nil {
+			prepared, err = prepare(resp)
+			if err != nil {
+				return IssueResponse{}, nil, WrapError(ErrorCodeInternal, "prepare issue response", err)
+			}
+		}
+
+		if _, err := i.Store.CreateSecret(ctx, kube.RenderBootstrapSecret(i.namespace(), kube.RenderBootstrapSecretInput{
 			TokenID:     token.ID,
 			TokenSecret: token.Secret,
 			User:        token.User,
@@ -64,22 +97,16 @@ func (i Issuer) Issue(ctx context.Context, req IssueRequest) (IssueResponse, err
 			if errors.Is(err, errSecretAlreadyExists) {
 				continue
 			}
-			return IssueResponse{}, WrapError(ErrorCodeUnavailable, "failed to create bootstrap token secret", err)
+			if errors.Is(err, kube.ErrSecretCreateOutcomeUncertain) {
+				return IssueResponse{}, nil, WrapError(ErrorCodeCreateUncertain, "bootstrap credential creation outcome uncertain", err)
+			}
+			return IssueResponse{}, nil, WrapError(ErrorCodeUnavailable, "failed to create bootstrap token secret", err)
 		}
 
-		bootstrapKubeconfig, err := RenderBootstrapKubeconfig(i.BootstrapConfig, token.Full)
-		if err != nil {
-			return IssueResponse{}, err
-		}
-
-		return IssueResponse{
-			TokenID:             token.ID,
-			ExpiresAt:           token.ExpiresAt,
-			BootstrapKubeconfig: bootstrapKubeconfig,
-		}, nil
+		return resp, prepared, nil
 	}
 
-	return IssueResponse{}, WrapError(ErrorCodeConflict, "token id collision", errTokenIDCollision)
+	return IssueResponse{}, nil, WrapError(ErrorCodeConflict, "token id collision", errTokenIDCollision)
 }
 
 func (i Issuer) validateCreateRequest(req IssueRequest) error {

@@ -34,6 +34,8 @@ When `networkPolicy.enabled=true`, `networkPolicy.apiServerCIDRs` must contain t
 
 `service.type` must remain `ClusterIP`; direct external exposure is outside the bastion API server proxy contract.
 
+`serviceMonitor.enabled` must remain `false` during Phase 1. The application metrics listener is separate, but this chart does not provide its metrics Service until Phase 2; enabling ServiceMonitor therefore fails rendering rather than targeting the privileged bastion API Service.
+
 The chart also passes:
 
 - `bootstrap.clusterName` -> `ISSUER_BOOTSTRAP_CLUSTER_NAME`
@@ -96,6 +98,7 @@ Repository verification covers:
 - required `networkPolicy.apiServerCIDRs` and `networkPolicy.apiServerProxyCIDRs` when NetworkPolicy is enabled
 - failure when placeholder `bootstrap.apiServer`, `networkPolicy.apiServerCIDRs`, or `networkPolicy.apiServerProxyCIDRs` values are used
 - failure when `service.type` is not `ClusterIP`
+- failure when `serviceMonitor.enabled=true` before Phase 2 metrics Service wiring
 - platform-owned ServiceAccount and RBAC mode
 - failure when `bootstrap.apiServer` is omitted
 

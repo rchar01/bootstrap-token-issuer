@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 type Config struct {
 	BindAddr             string
+	MetricsBindAddr      string
 	Namespace            string
 	MinTTLSeconds        int
 	DefaultTTLSeconds    int
@@ -46,6 +48,7 @@ func Load() (Config, error) {
 
 	cfg := Config{
 		BindAddr:             envOrDefault("ISSUER_BIND_ADDR", defaultBindAddr),
+		MetricsBindAddr:      envOrDefault("ISSUER_METRICS_BIND_ADDR", defaultMetricsBindAddr),
 		Namespace:            envOrDefault("ISSUER_NAMESPACE", defaultNamespace),
 		MinTTLSeconds:        minTTL,
 		DefaultTTLSeconds:    defaultTTL,
@@ -63,6 +66,14 @@ func Load() (Config, error) {
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.BindAddr) == "" {
 		return errors.New("bind address is required")
+	}
+	if c.MetricsEnabled {
+		if strings.TrimSpace(c.MetricsBindAddr) == "" {
+			return errors.New("metrics bind address is required when metrics are enabled")
+		}
+		if bindAddressesOverlap(c.BindAddr, c.MetricsBindAddr) {
+			return errors.New("api and metrics bind addresses must be distinct")
+		}
 	}
 	if c.Namespace != defaultNamespace {
 		return fmt.Errorf("unsupported namespace %q", c.Namespace)
@@ -86,6 +97,32 @@ func (c Config) Validate() error {
 		return errors.New("bootstrap ca file is required")
 	}
 	return nil
+}
+
+func bindAddressesOverlap(first, second string) bool {
+	firstHost, firstPort, firstErr := net.SplitHostPort(strings.TrimSpace(first))
+	secondHost, secondPort, secondErr := net.SplitHostPort(strings.TrimSpace(second))
+	if firstErr != nil || secondErr != nil {
+		return strings.EqualFold(strings.TrimSpace(first), strings.TrimSpace(second))
+	}
+	firstPortNumber, firstPortErr := strconv.Atoi(firstPort)
+	secondPortNumber, secondPortErr := strconv.Atoi(secondPort)
+	if firstPortErr != nil || secondPortErr != nil || firstPortNumber != secondPortNumber {
+		return false
+	}
+
+	firstHost = strings.ToLower(firstHost)
+	secondHost = strings.ToLower(secondHost)
+	if firstHost == secondHost || isWildcardHost(firstHost) || isWildcardHost(secondHost) {
+		return true
+	}
+	firstIP := net.ParseIP(firstHost)
+	secondIP := net.ParseIP(secondHost)
+	return firstIP != nil && secondIP != nil && firstIP.Equal(secondIP)
+}
+
+func isWildcardHost(host string) bool {
+	return host == "" || host == "0.0.0.0" || host == "::"
 }
 
 func validateBootstrapAPIServer(value string) error {

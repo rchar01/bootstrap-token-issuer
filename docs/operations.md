@@ -5,6 +5,7 @@
 Key environment variables:
 
 - `ISSUER_BIND_ADDR`
+- `ISSUER_METRICS_BIND_ADDR` (default `:9090`)
 - `ISSUER_NAMESPACE`
 - `ISSUER_MIN_TTL_SECONDS`
 - `ISSUER_DEFAULT_TTL_SECONDS`
@@ -15,7 +16,7 @@ Key environment variables:
 - `ISSUER_METRICS_ENABLED`
 - `ISSUER_AUDIT_LOG`
 
-The service validates config on startup and exits on invalid combinations.
+The service validates config on startup and exits on invalid combinations. When metrics are enabled, API and metrics bind addresses must be distinct. The process binds both required listeners before serving either one; failure to bind either listener prevents readiness from becoming reachable.
 
 ## Deployment
 
@@ -81,12 +82,26 @@ Readiness checks that config loaded, the Kubernetes client initialized, and the 
 
 ## Metrics
 
-When enabled, `/metrics` exposes Prometheus-format metrics.
+When enabled, `/metrics` exposes Prometheus-format metrics on the metrics listener only. The API listener does not expose `/metrics`, and the metrics listener does not expose probes or privileged API routes. Each replica owns its own in-process registry, so monitoring must discover every ready replica.
+
+This application phase defines the listener contract only. The current chart does not yet expose the separate metrics listener through its own Service; do not enable its ServiceMonitor until the separately reviewed chart metrics-isolation phase supplies that wiring.
+
+The chart rejects `serviceMonitor.enabled=true` during this phase. This source tree is not release/chart compatible with that setting until Phase 2 provides the separate metrics Service; do not route monitoring through the privileged bastion API Service as a workaround.
 
 Current metrics include:
 
 - `issuer_requests_total`
 - `issuer_request_duration_seconds`
+
+SIGINT and SIGTERM initiate coordinated graceful shutdown of both listeners with a shared 10-second deadline. When metrics are disabled, no metrics listener is opened.
+
+## Concurrent Operations
+
+Multiple replicas do not share process-local issue state. Kubernetes Secret creation atomically resolves a generated token-ID collision; the losing request retries with a new credential. Concurrent revoke calls can legitimately disagree on the `revoked` boolean depending on which delete reaches Kubernetes first. Successful revoke races guarantee final Secret absence, not a deterministic response ordering.
+
+Credential response rendering and serialization complete before Secret creation. A local preparation failure returns a redacted internal error and leaves no Secret. A response-write failure after creation is an ambiguous delivery outcome; operators must not infer that the caller received nothing or automatically delete the credential.
+
+A Kubernetes create timeout, cancellation, lost response, or other non-definitive error is reported as `result=uncertain` in audit data and as an explicit uncertain `503` response. Do not infer non-creation, guess the candidate token ID, or delete by Secret name. The issuer does not have `get` permission and cannot safely reconcile the outcome; any committed undisclosed credential expires by TTL.
 
 ## Logging
 

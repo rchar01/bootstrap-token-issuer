@@ -60,6 +60,6 @@ func TestRenderBootstrapKubeconfigHandlesYAMLSpecialCharacters(t *testing.T) {
 		t.Fatalf("cluster server = %q", got)
 	}
 	if got := parsed.AuthInfos["bootstrap-token"].Token; got != bootstrapToken {
-		t.Fatalf("token = %q", got)
+		t.Fatal("rendered kubeconfig has an unexpected token")
 	}
 }

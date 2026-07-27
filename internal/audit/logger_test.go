@@ -20,12 +20,12 @@ func TestLoggerRedactsTokenID(t *testing.T) {
 
 	logLine := out.String()
 	if strings.Contains(logLine, "token_id\":") {
-		t.Fatalf("audit log contains raw token_id field: %s", logLine)
+		t.Fatal("audit log contains raw token_id field")
 	}
 	if !strings.Contains(logLine, "token_id_redacted") {
-		t.Fatalf("audit log missing redaction marker: %s", logLine)
+		t.Fatal("audit log missing redaction marker")
 	}
 	if strings.Contains(logLine, "abcdef") {
-		t.Fatalf("audit log contains raw token ID: %s", logLine)
+		t.Fatal("audit log contains raw token ID")
 	}
 }

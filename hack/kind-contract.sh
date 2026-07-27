@@ -72,7 +72,15 @@ contract_fail() {
 }
 
 tmpdir="$(mktemp -d)"
-trap 'rm -rf "$tmpdir"' EXIT
+issued_token_ids=()
+cleanup() {
+	local token_id
+	for token_id in "${issued_token_ids[@]}"; do
+		kctl -n kube-system delete secret "bootstrap-token-$token_id" --ignore-not-found >/dev/null 2>&1 || true
+	done
+	rm -rf "$tmpdir"
+}
+trap cleanup EXIT
 
 if [[ -z "$BOOTSTRAP_API_SERVER" ]]; then
 	BOOTSTRAP_API_SERVER="$(kctl config view --minify -o jsonpath='{.clusters[0].cluster.server}')"
@@ -90,10 +98,19 @@ helmf upgrade --install "$RELEASE_NAME" ./charts/bootstrap-token-issuer \
 	--set image.repository="$IMAGE_REPOSITORY" \
 	--set image.tag="$IMAGE_TAG" \
 	--set image.pullPolicy=IfNotPresent \
+	--set replicaCount=2 \
 	--set bootstrap.apiServer="$BOOTSTRAP_API_SERVER" \
 	--set networkPolicy.enabled="$NETWORK_POLICY_ENABLED" >/dev/null
 
 kctl -n "$NAMESPACE" rollout status deployment/bastion-token-issuer --timeout=180s
+
+if [[ "$(kctl -n "$NAMESPACE" get deployment bastion-token-issuer -o jsonpath='{.status.availableReplicas}')" != "2" ]]; then
+	printf 'issuer deployment did not make both replicas available\n' >&2
+	exit 1
+fi
+
+REAL_KUBERNETES_TEST=1 REAL_KUBERNETES_NAMESPACE="$NAMESPACE" \
+	go test ./test/realapi -run 'Test(CreateResponseLoss|ConditionalDelete)' -count=1
 
 for attempt in 1 2 3 4 5 6; do
 	if [[ -n "$(kctl -n "$NAMESPACE" get endpoints "$SERVICE_NAME" -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null)" ]]; then
@@ -109,7 +126,10 @@ done
 if ! health_response="$(kctl get --raw "${SERVICE_PROXY_PATH}/healthz" 2>/dev/null)"; then
 	contract_fail "${SERVICE_PROXY_PATH}/healthz"
 fi
-printf 'healthz: %s\n' "$health_response"
+if ! printf '%s' "$health_response" | jq -e '.status == "ok"' >/dev/null 2>&1; then
+	printf 'health endpoint returned an invalid response\n' >&2
+	exit 1
+fi
 
 if ! create_response="$(raw_post "${SERVICE_PROXY_PATH}/v1/bootstrap-token/issue" '{"user":"alice","reason":"initial-enrollment","ttlSeconds":600}')"; then
 	contract_fail "${SERVICE_PROXY_PATH}/v1/bootstrap-token/issue"
@@ -120,6 +140,7 @@ if [[ -z "$token_id" ]]; then
 	printf 'failed to parse tokenId from issue response\n' >&2
 	exit 1
 fi
+issued_token_ids+=("$token_id")
 
 if ! printf '%s' "$create_response" | grep -q 'bootstrapKubeconfig'; then
 	printf 'issue response missing bootstrapKubeconfig\n' >&2
@@ -159,6 +180,53 @@ if kctl -n kube-system get secret "bootstrap-token-$token_id" >/dev/null 2>&1; t
 	printf 'bootstrap token secret still exists after revoke\n' >&2
 	exit 1
 fi
+issued_token_ids=()
+
+mapfile -t issuer_pods < <(kctl -n "$NAMESPACE" get pods -l app.kubernetes.io/name=bastion-token-issuer -o json | jq -r '.items[] | select(.metadata.deletionTimestamp == null and .status.phase == "Running") | .metadata.name')
+if [[ "${#issuer_pods[@]}" -lt 2 ]]; then
+	printf 'expected at least two ready issuer pods for the multi-replica runtime test\n' >&2
+	exit 1
+fi
+issuer_pods=("${issuer_pods[@]:0:2}")
+
+issue_on_pod() {
+	local pod="$1"
+	local response token_id
+	response="$(raw_post "/api/v1/namespaces/${NAMESPACE}/pods/${pod}:8080/proxy/v1/bootstrap-token/issue" '{"user":"multi-replica-test","reason":"manual-recovery","ttlSeconds":600}')" || return 1
+	token_id="$(printf '%s' "$response" | jq -r 'if (.tokenId | type) == "string" and (.bootstrapKubeconfig | type) == "string" then .tokenId else empty end')"
+	[[ "$token_id" =~ ^[a-z0-9]{6}$ ]] || return 1
+	printf '%s' "$token_id"
+}
+
+revoke_on_pod() {
+	local pod="$1"
+	local token_id="$2"
+	local response
+	response="$(raw_post "/api/v1/namespaces/${NAMESPACE}/pods/${pod}:8080/proxy/v1/bootstrap-token/revoke" "{\"tokenId\":\"$token_id\"}")" || return 1
+	revoke_response_is_success "$response"
+}
+
+first_replica_token="$(issue_on_pod "${issuer_pods[0]}")" || {
+	printf 'first issuer replica could not issue a credential\n' >&2
+	exit 1
+}
+issued_token_ids+=("$first_replica_token")
+second_replica_token="$(issue_on_pod "${issuer_pods[1]}")" || {
+	printf 'second issuer replica could not issue a credential\n' >&2
+	exit 1
+}
+issued_token_ids+=("$second_replica_token")
+
+if ! revoke_on_pod "${issuer_pods[1]}" "$first_replica_token" || ! revoke_on_pod "${issuer_pods[0]}" "$second_replica_token"; then
+	printf 'cross-replica credential revocation failed\n' >&2
+	exit 1
+fi
+if kctl -n kube-system get secret "bootstrap-token-$first_replica_token" >/dev/null 2>&1 || \
+	kctl -n kube-system get secret "bootstrap-token-$second_replica_token" >/dev/null 2>&1; then
+	printf 'a bootstrap token Secret remains after cross-replica revocation\n' >&2
+	exit 1
+fi
+issued_token_ids=()
 
 if wait_for_authentication_rejection "$kubectl_bin" "$bootstrap_kubeconfig_file" 55 5; then
 	printf 'kind-factory-backed API server proxy smoke flow completed successfully\n'
