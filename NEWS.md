@@ -7,6 +7,7 @@ This file gives a short, release-oriented view of what changed between versions.
 ## v0.3.1 - 2026-07-27
 
 - real-cluster staging validation now parses bootstrap identity and group data from kubectl JSON, avoiding an empty ranged JSONPath result with kubectl 1.35
+- release publishing now adapts Podman's pushed-image digest output to the format required by GoReleaser
 
 ## v0.3.0 - 2026-07-25
 

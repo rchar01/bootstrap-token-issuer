@@ -12,6 +12,7 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - fixed real-cluster staging validation with kubectl 1.35 by parsing one `auth whoami` JSON response and requiring typed, exact bootstrap group membership
+- fixed release publication with the Podman-backed development toolbox by returning the pushed image digest in the format required by GoReleaser
 
 ## [0.3.0] - 2026-07-25
 

@@ -8,6 +8,7 @@ if [[ -n "$unformatted" ]]; then
 	exit 1
 fi
 GOTMPDIR="$PWD/.tmp/go-build" go test ./...
+./hack/docker-podman-test.sh
 ./hack/auth-revocation-test.sh
 ./hack/kind-e2e-test.sh
 ./hack/staging-validate-test.sh

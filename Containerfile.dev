@@ -72,7 +72,6 @@ RUN set -eu; \
   curl -fsSL "https://codeberg.org/rch/release-tools/releases/download/${RELEASE_TOOLS_VERSION}/${release_tools_asset}" -o "/tmp/${release_tools_asset}"; \
   printf '%s  %s\n' bd2eb0eec47aa2b198d9a3983bb1768572beb5cd8c5824dafcb57bc41cf24d44 "/tmp/${release_tools_asset}" | sha256sum -c -; \
   install -m 0755 "/tmp/${release_tools_asset}" /usr/local/bin/release-tools; \
-  ln -s /usr/bin/podman /usr/local/bin/docker; \
   test "$(go version)" = "go version go1.26.5 linux/amd64"; \
   test "$(helm version --template '{{.Version}}')" = "${HELM_VERSION}"; \
   test "$(helm-docs --version)" = "helm-docs version ${HELM_DOCS_VERSION#v}"; \
@@ -82,6 +81,10 @@ RUN set -eu; \
   test "$(platformctl version)" = "${PLATFORMCTL_VERSION#v}"; \
   test "$(release-tools version)" = "release-tools ${release_tools_version}"; \
   rm -rf /tmp/helm* /tmp/linux-* /tmp/helm-docs /tmp/kubectl-1.29 /tmp/kubectl-1.35 /tmp/goreleaser "/tmp/${goreleaser_archive}" "/tmp/${platformctl_archive}" /tmp/platformctl "/tmp/${release_tools_asset}"
+
+COPY --chmod=0755 hack/docker-podman.sh /usr/local/bin/docker
+
+RUN test "$(docker --version)" = "podman version 5.4.2"
 
 RUN mkdir -p /workspace /tmp/home \
   && chmod 0777 /workspace /tmp/home \
