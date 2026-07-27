@@ -34,9 +34,9 @@ make e2e-kind
 
 ## Post-Publication Staging Gate
 
-Blocked: the required `platform-config` maintenance workflow is not implemented.
-The release may be published from the local gates below, but do not roll it out
-to production until the workflow result is validated against
+The required `platform-config` maintenance workflow is implemented. The release
+may be published from the local gates below, but do not roll it out to production
+until the workflow returns a passing result validated against
 `staging-validation-result.schema.json`.
 
 After publication, provide the exact tagged source commit, image reference,

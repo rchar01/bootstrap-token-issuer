@@ -2,20 +2,20 @@
   "schemaVersion": "v1",
   "outcome": "pass",
   "run": {
-    "id": "staging-v030-20260725T180000Z",
+    "id": "staging-v031-20260727T180000Z",
     "workflowCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "startedAt": "2026-07-25T18:00:00Z",
-    "completedAt": "2026-07-25T18:04:00Z"
+    "startedAt": "2026-07-27T18:00:00Z",
+    "completedAt": "2026-07-27T18:04:00Z"
   },
   "candidate": {
     "sourceCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "imageRef": "codeberg.org/rch/bootstrap-token-issuer:0.3.0",
+    "imageRef": "codeberg.org/rch/bootstrap-token-issuer:0.3.1",
     "imageDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "imageRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "runtimeCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "chartRef": "codeberg.org/rch/charts/bootstrap-token-issuer:0.3.0",
+    "chartRef": "codeberg.org/rch/charts/bootstrap-token-issuer:0.3.1",
     "chartDigest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    "chartVersion": "0.3.0",
+    "chartVersion": "0.3.1",
     "chartSourceCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   },
   "cluster": {

@@ -57,11 +57,66 @@ case "$args" in
 			printf 'error: Unauthorized\n' >&2
 			exit 1
 		fi
-		if [[ "$args" == *"groups"* ]]; then
-			printf 'system:bootstrappers:platform-users\n'
-		else
+		case "$args" in
+		*" -o json")
+			case "$FAKE_WHOAMI_MODE" in
+			success)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":["system:authenticated","system:bootstrappers:platform-users"]}}}'
+				;;
+			reordered)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":["system:bootstrappers:platform-users","system:authenticated"]}}}'
+				;;
+			missing-group)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":["system:authenticated"]}}}'
+				;;
+			similar-group)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":["system:authenticated","system:bootstrappers:platform-users-extra"]}}}'
+				;;
+			groups-absent)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123"}}}'
+				;;
+			groups-null)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":null}}}'
+				;;
+			groups-string)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":"system:bootstrappers:platform-users"}}}'
+				;;
+			groups-object)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":{"name":"system:bootstrappers:platform-users"}}}}'
+				;;
+			groups-mixed)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:abc123","groups":[7,"system:bootstrappers:platform-users"]}}}'
+				;;
+			wrong-username)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"username":"system:bootstrap:wrong1","groups":["system:bootstrappers:platform-users"]}}}'
+				;;
+			missing-username)
+				printf '%s' '{"apiVersion":"authentication.k8s.io/v1","kind":"SelfSubjectReview","metadata":{},"status":{"userInfo":{"groups":["system:bootstrappers:platform-users"]}}}'
+				;;
+			malformed-json)
+				printf '%s' '{"status":{"userInfo":'
+				;;
+			command-failure)
+				printf 'unable to inspect bootstrap identity\n' >&2
+				exit 1
+				;;
+			*)
+				printf 'unexpected fake whoami mode: %s\n' "$FAKE_WHOAMI_MODE" >&2
+				exit 1
+				;;
+			esac
+			;;
+		*" -o jsonpath={.status.userInfo.username}")
 			printf 'system:bootstrap:abc123'
-		fi
+			;;
+		*" -o jsonpath={range "*)
+			# Match the empty output observed from the v0.3.0 ranged expression.
+			;;
+		*)
+			printf 'unexpected bootstrap whoami invocation: %s\n' "$args" >&2
+			exit 1
+			;;
+		esac
 	else
 		printf 'staging-admin'
 	fi
@@ -77,11 +132,12 @@ chmod 0755 "$fake_bin/kubectl"
 run_staging() {
 	local expected_status="$1"
 	local secret_persists="$2"
+	local whoami_mode="$3"
 	local actual_status=0
-	local output_file="$tmpdir/staging-output"
 
 	rm -f "$fake_state/revoked" "$fake_state/revoke-count"
 	: >"$fake_log"
+	: >"$output_file"
 	set +e
 	PATH="$fake_bin:$PATH" \
 		KUBECTL_BIN="$fake_bin/kubectl" \
@@ -92,6 +148,7 @@ run_staging() {
 		FAKE_KUBECTL_LOG="$fake_log" \
 		FAKE_STATE_DIR="$fake_state" \
 		FAKE_SECRET_PERSISTS="$secret_persists" \
+		FAKE_WHOAMI_MODE="$whoami_mode" \
 		"$repo_root/hack/staging-validate.sh" >"$output_file" 2>&1
 	actual_status=$?
 	set -e
@@ -103,16 +160,85 @@ run_staging() {
 	fi
 }
 
-run_staging 0 0
-if [[ "$(<"$fake_state/revoke-count")" -ne 1 ]]; then
-	printf 'successful staging validation did not revoke exactly once\n' >&2
-	exit 1
-fi
+assert_revoke_count() {
+	local expected_count="$1"
+	local label="$2"
+	local actual_count=0
 
-run_staging 1 1
-if [[ "$(<"$fake_state/revoke-count")" -ne 2 ]]; then
-	printf 'failed staging validation did not retry revoke during cleanup\n' >&2
-	exit 1
-fi
+	if [[ -f "$fake_state/revoke-count" ]]; then
+		actual_count="$(<"$fake_state/revoke-count")"
+	fi
+	if [[ "$actual_count" -ne "$expected_count" ]]; then
+		printf '%s revoked %s times, expected %s\n' "$label" "$actual_count" "$expected_count" >&2
+		exit 1
+	fi
+}
+
+assert_redacted_output() {
+	local label="$1"
+	local prohibited
+
+	for prohibited in \
+		'abc123' \
+		'system:bootstrap:' \
+		'bootstrap-token-abc123' \
+		'bootstrapKubeconfig' \
+		'https://staging.example:6443'; do
+		if grep -Fq "$prohibited" "$output_file"; then
+			printf '%s exposed prohibited output\n' "$label" >&2
+			exit 1
+		fi
+	done
+}
+
+assert_json_whoami_call() {
+	local label="$1"
+	local json_call_count=0
+
+	if grep -Fq ' auth whoami -o jsonpath=' "$fake_log"; then
+		printf '%s used JSONPath for bootstrap identity validation\n' "$label" >&2
+		exit 1
+	fi
+	json_call_count="$(grep -Fc ' auth whoami -o json' "$fake_log" || true)"
+	if [[ "$json_call_count" -ne 1 ]]; then
+		printf '%s made %s formatted bootstrap whoami calls, expected 1\n' \
+			"$label" "$json_call_count" >&2
+		exit 1
+	fi
+}
+
+output_file="$tmpdir/staging-output"
+
+for mode in success reordered; do
+	run_staging 0 0 "$mode"
+	assert_revoke_count 1 "$mode staging validation"
+	assert_redacted_output "$mode staging validation"
+	assert_json_whoami_call "$mode staging validation"
+done
+
+failure_modes=(
+	missing-group
+	similar-group
+	groups-absent
+	groups-null
+	groups-string
+	groups-object
+	groups-mixed
+	wrong-username
+	missing-username
+	malformed-json
+	command-failure
+)
+for mode in "${failure_modes[@]}"; do
+	run_staging 1 0 "$mode"
+	assert_revoke_count 1 "$mode staging validation"
+	assert_redacted_output "$mode staging validation"
+	assert_json_whoami_call "$mode staging validation"
+done
+
+run_staging 1 1 success
+assert_revoke_count 2 'persistent Secret staging validation'
+assert_redacted_output 'persistent Secret staging validation'
+assert_json_whoami_call 'persistent Secret staging validation'
 
 printf 'staging validation tests passed\n'

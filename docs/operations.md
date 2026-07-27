@@ -65,8 +65,8 @@ Expected proxied paths:
 - `/api/v1/namespaces/bastion-system/services/bastion-token-issuer:http/proxy/v1/bootstrap-token/issue`
 - `/api/v1/namespaces/bastion-system/services/bastion-token-issuer:http/proxy/v1/bootstrap-token/revoke`
 
-The required but not-yet-implemented `platform-config` Ansible workflow will
-verify these paths against a real cluster before production rollout. See
+The `platform-config` Ansible workflow verifies these paths against a real
+cluster before production rollout. See
 `staging-validation.md` for the assertions and redacted evidence contract.
 
 ## Probes
@@ -115,9 +115,9 @@ Audit events record action, user, result, error reason, and `token_id_redacted=t
 
 ## Staging Validation
 
-`platform-config` owns real-cluster deployment and must implement staging
-validation against an installed non-production deployment. Until that workflow
-exists and passes against the public artifacts, production rollout is blocked.
+`platform-config` owns real-cluster deployment and implements staging validation
+against an installed non-production deployment. Until that workflow passes
+against the public artifacts, production rollout is blocked.
 For reference, the underlying validator is invoked as follows from the exact
 application source commit:
 

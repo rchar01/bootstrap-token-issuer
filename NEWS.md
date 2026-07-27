@@ -4,6 +4,10 @@ This file gives a short, release-oriented view of what changed between versions.
 
 ## Unreleased
 
+## v0.3.1 - 2026-07-27
+
+- real-cluster staging validation now parses bootstrap identity and group data from kubectl JSON, avoiding an empty ranged JSONPath result with kubectl 1.35
+
 ## v0.3.0 - 2026-07-25
 
 - the pinned Linux amd64 toolbox now uses Go 1.26.5, Helm 4.2.3, GoReleaser 2.17.0, and matching Kubernetes 1.29 and 1.35 clients for development and release work

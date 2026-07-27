@@ -86,10 +86,10 @@ Default published image repository:
 
 - `codeberg.org/rch/bootstrap-token-issuer`
 
-Codeberg releases use a `vX.Y.Z` Git tag and publish normalized `X.Y.Z` image and chart versions. For example, `v0.3.0` publishes:
+Codeberg releases use a `vX.Y.Z` Git tag and publish normalized `X.Y.Z` image and chart versions. For example, `v0.3.1` publishes:
 
-- image `codeberg.org/rch/bootstrap-token-issuer:0.3.0`
-- chart `oci://codeberg.org/rch/charts/bootstrap-token-issuer` version `0.3.0`
+- image `codeberg.org/rch/bootstrap-token-issuer:0.3.1`
+- chart `oci://codeberg.org/rch/charts/bootstrap-token-issuer` version `0.3.1`
 
 Standalone issuer binaries are not attached to Codeberg releases.
 
@@ -131,7 +131,7 @@ Install the published OCI chart:
 ```bash
 helm upgrade --install bastion-token-issuer \
   oci://codeberg.org/rch/charts/bootstrap-token-issuer \
-  --version 0.3.0 \
+  --version 0.3.1 \
   --namespace bastion-system \
   --create-namespace \
   --set bootstrap.apiServer=https://10.0.0.1:6443 \
@@ -166,11 +166,11 @@ The canonical development and release toolchain is baked into the Linux amd64 de
 
 See `docs/release-checklist.md` for snapshot and Codeberg publication commands.
 
-Real-cluster validation must be executed by the planned `platform-config`
-Ansible workflow, which will own staging deployment values and credentials. That
-workflow is not implemented yet, so production rollout remains blocked. This
-repository provides the reference validator and required assertions in
-`docs/staging-validation.md`.
+Real-cluster validation must be executed by the `platform-config` Ansible
+workflow, which owns staging deployment values and credentials. Production
+rollout remains blocked until that workflow returns passing evidence for the
+public artifacts. This repository provides the reference validator and required
+assertions in `docs/staging-validation.md`.
 
 If `go test` needs a repo-local temp dir:
 

@@ -25,13 +25,13 @@
       "required": ["sourceCommit", "imageRef", "imageDigest", "imageRevision", "runtimeCommit", "chartRef", "chartDigest", "chartVersion", "chartSourceCommit"],
       "properties": {
         "sourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "imageRef": {"const": "codeberg.org/rch/bootstrap-token-issuer:0.3.0"},
+        "imageRef": {"const": "codeberg.org/rch/bootstrap-token-issuer:0.3.1"},
         "imageDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
         "imageRevision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
         "runtimeCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "chartRef": {"const": "codeberg.org/rch/charts/bootstrap-token-issuer:0.3.0"},
+        "chartRef": {"const": "codeberg.org/rch/charts/bootstrap-token-issuer:0.3.1"},
         "chartDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
-        "chartVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"},
+        "chartVersion": {"const": "0.3.1"},
         "chartSourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
       }
     },

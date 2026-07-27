@@ -147,13 +147,32 @@ fi
 
 bootstrap_kubeconfig_file="$tmpdir/bootstrap-kubeconfig.yaml"
 printf '%b' "$bootstrap_kubeconfig" >"$bootstrap_kubeconfig_file"
-bootstrap_username="$("$kubectl_bin" --kubeconfig "$bootstrap_kubeconfig_file" auth whoami -o jsonpath='{.status.userInfo.username}')"
+if ! bootstrap_whoami_json="$("$kubectl_bin" --kubeconfig "$bootstrap_kubeconfig_file" auth whoami -o json 2>/dev/null)"; then
+	printf 'bootstrap kubeconfig identity could not be inspected\n' >&2
+	exit 1
+fi
+if ! bootstrap_username="$(jq -er '
+	select(type == "object")
+	| .status.userInfo.username
+	| select(type == "string")
+' <<<"$bootstrap_whoami_json" 2>/dev/null)"; then
+	printf 'bootstrap kubeconfig authenticated as unexpected bootstrap identity\n' >&2
+	exit 1
+fi
 if [[ "$bootstrap_username" != "system:bootstrap:$issued_token_id" ]]; then
 	printf 'bootstrap kubeconfig authenticated as unexpected bootstrap identity\n' >&2
 	exit 1
 fi
-bootstrap_groups="$("$kubectl_bin" --kubeconfig "$bootstrap_kubeconfig_file" auth whoami -o jsonpath='{range .status.userInfo.groups[*]}{.}{"\n"}{end}')"
-if ! printf '%s\n' "$bootstrap_groups" | grep -Fxq "$EXPECTED_BOOTSTRAP_GROUP"; then
+if ! jq -e --arg expected_group "$EXPECTED_BOOTSTRAP_GROUP" '
+	select(type == "object")
+	| .status.userInfo.groups as $groups
+	| if ($groups | type) != "array" then
+		false
+	  else
+		all($groups[]; type == "string")
+		and (($groups | index($expected_group)) != null)
+	  end
+' <<<"$bootstrap_whoami_json" >/dev/null 2>&1; then
 	printf 'bootstrap kubeconfig missing expected bootstrap group %s\n' "$EXPECTED_BOOTSTRAP_GROUP" >&2
 	exit 1
 fi

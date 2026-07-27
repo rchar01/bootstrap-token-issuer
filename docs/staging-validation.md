@@ -17,10 +17,10 @@ routine `site.yml` convergence. Public Ansible orchestration belongs in
 `platform-config`; inventory values remain in `platform-private`, and
 kubeconfigs and credentials remain in the outside-Git secret store.
 
-The platform-config workflow is not implemented at the time this contract is
-introduced. Publishing v0.3.0 may proceed from the repository's local release
-gates, but production rollout remains blocked until platform-config implements
-the workflow and returns conforming evidence for the public artifacts.
+The platform-config workflow is implemented. Release publication may proceed
+from this repository's local release gates, but production rollout remains
+blocked until platform-config returns conforming evidence for the public
+artifacts.
 
 ## Artifact Inputs
 
@@ -28,7 +28,7 @@ The release operator provides these non-secret final-release inputs to the
 platform workflow:
 
 - exact `bootstrap-token-issuer` source commit
-- public image reference `codeberg.org/rch/bootstrap-token-issuer:0.3.0`
+- public image reference `codeberg.org/rch/bootstrap-token-issuer:0.3.1`
 - immutable public image digest
 - image `org.opencontainers.image.revision` label
 - public OCI chart reference and immutable chart digest
@@ -205,7 +205,7 @@ rollback.
 
 ## Production Gate Outcome
 
-After publication, `platform-config` upgrades staging to the public `0.3.0`
+After publication, `platform-config` upgrades staging to the public `0.3.1`
 image and OCI chart, verifies their resolved digests, and runs this validation
 before production rollout. A failure does not permit moving the published tag;
 it requires rollback and a patch release.
