@@ -1,0 +1,8 @@
+.git
+.gitignore
+.tmp
+bin
+dist
+*.tar.gz
+coverage.out
+*.log
